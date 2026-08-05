@@ -112,7 +112,7 @@ DP ที่รับประกัน optimal 1-D k-means (objective = withins
 - [ ] ยืนยัน k policy (fix |L| vs sweep) กับผู้ใช้
 
 ## 7. Tech Stack & UI Design (Web Application)
-- **Architecture**: แยก 2 Services รันด้วย `docker-compose up -d --build` (Port 8000: Backend, Port 5173: Frontend)
+- **Architecture**: แยก 2 Services รันด้วย `docker-compose up -d --build` (Port 8000: Backend, Frontend ใช้ port แรกที่ว่างในช่วง 5173–5199)
 - **Backend**: Python 3.11 (FastAPI, Uvicorn) + Pandas สำหรับประมวลผลข้อมูล
 - **Frontend**: Vite + TypeScript (Vanilla, ไม่ใช้ Framework เพื่อความรวดเร็วและเบา)
 - **UI Design Style**: 

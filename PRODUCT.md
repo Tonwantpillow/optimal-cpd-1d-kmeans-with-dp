@@ -35,7 +35,8 @@ web
 
 ## Operating Context
 
-รันเป็น 2 services ด้วย `docker-compose up -d --build` — backend port 8000, frontend port 5173
+รันเป็น 2 services ด้วย `docker-compose up -d --build` — backend port 8000,
+frontend เริ่มที่ port 5173 และเลือก port ถัดไปจนถึง 5199 อัตโนมัติเมื่อ port ไม่ว่าง
 
 Workflow ปัจจุบัน:
 1. อัปโหลดไฟล์ `.csv` / `.xlsx`
