@@ -72,6 +72,10 @@ Workflow ปัจจุบัน:
 
 ผู้ใช้ระบุเป็นข้อผูกมัด: **ใช้ฟอนต์เดียวกับ Ghostty terminal ที่ผู้ใช้ใช้อยู่ ทั้งโปรเจกต์**
 
+สำหรับ web application ผู้ใช้เลือกแนว **HeroUI research dashboard มาตรฐาน** โดยตั้งใจ:
+ใช้ HeroUI v3 เป็น component system, ให้ตารางเปรียบเทียบเป็นเนื้อหาหลัก และยึดระดับความเรียบร้อยของ
+HeroUI Docs / Linear / Vercel โดยไม่เพิ่ม visual metaphor ที่ทำให้ affordance คาดเดายาก
+
 ข้อเท็จจริงที่ตรวจสอบแล้ว ณ ตอนบันทึก: เครื่องนี้ไม่มีไฟล์ config ของ Ghostty (`~/.config/ghostty/config` และ `~/Library/Application Support/com.mitchellh.ghostty/config` ไม่มีอยู่จริง) `font-family` จึงว่าง = ใช้ค่า default ที่ Ghostty 1.3.1 ฝังมาในตัว ที่ `font-size = 13` ฟอนต์ที่ผู้ใช้ติดตั้งเองในเครื่องคือ Hack Nerd Font และ THSarabun
 
 **เปิดค้างไว้:** ฟอนต์ terminal เป็น monospace ที่ไม่มี glyph ภาษาไทย ข้อความไทยจะ fallback ไปฟอนต์อื่นโดยอัตโนมัติ ทำให้ไทยกับอังกฤษเป็นคนละฟอนต์ ต้องตัดสินตอนงาน typography ว่าจะให้ mono ครอบทุกที่แล้วยอม fallback หรือจำกัด mono ไว้เฉพาะตัวเลข / code / log
