@@ -13,8 +13,7 @@ The decisions behind the method are recorded in docs/analysis/04 to 09.
 
 from ._evaluate import PartitionEvaluation, evaluate_partition
 from ._grading import GradeResult, grade, place_labels
-from ._search import OptimalPartition, TooManyTiedPartitions, optimal_partition
+from ._search import OptimalPartition, optimal_partition
 
 __all__ = ["GradeResult", "OptimalPartition", "PartitionEvaluation",
-           "TooManyTiedPartitions", "evaluate_partition", "grade",
-           "optimal_partition", "place_labels"]
+           "evaluate_partition", "grade", "optimal_partition", "place_labels"]

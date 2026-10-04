@@ -24,7 +24,9 @@ Equal scores are never separated: the search works on distinct scores.
 
 Ties (docs/analysis/07 section 1), in order: higher Ω′, higher Ω3, lower
 withinss, lower cut positions (at the first cut that differs, from the top
-grade down, the cut at the lower score wins).
+grade down, the cut at the lower score wins). The partitions that tie on
+(Ω′, Ω3) are never listed: the choice among them, and their number, are
+computed on the graph of the states that reach the best value.
 """
 
 from __future__ import annotations
@@ -41,15 +43,6 @@ from ._evaluate import (COMPARE_DECIMALS, PartitionEvaluation, evaluate_on_grid,
 from ._grid import build_grid, check_num_labels
 
 _UNREACHED = np.iinfo(np.int64).max // 4
-
-# Partitions that tie on (Ω′, Ω3) are listed one by one to apply the rest of
-# the tie rule. Beyond this many the search stops with an error; the list is
-# never cut short silently.
-TIE_LIST_LIMIT = 20000
-
-
-class TooManyTiedPartitions(RuntimeError):
-    """More than TIE_LIST_LIMIT partitions tie on (Ω′, Ω3)."""
 
 
 @dataclass(frozen=True)
@@ -139,7 +132,7 @@ class Problem:
 class _Range:
     """One range (low, high] of the widest group's width, with its filled tables."""
     low: int
-    width_limit: int            # no group may be wider than this
+    max_width: int            # no group may be wider than this
     gq: list                    # gap at each cut, in units of the common divisor
     big: list                   # 1 where the gap at the cut is >= every W in the range
     layers: list                # layers[m][b, s, c, f] = smallest Sp2
@@ -150,12 +143,12 @@ def _fill_layers(u, k, n_sd, n_c, rng):
     scores into m groups with Sd = s (in units of the common divisor), c cuts at
     qualifying gaps, and f = 1 when some group is wider than the range's lower end."""
     n = len(u)
-    low, limit, gq, big = rng.low, rng.width_limit, rng.gq, rng.big
+    low, max_width, gq, big = rng.low, rng.max_width, rng.gq, rng.big
     shape = (n + 1, n_sd + 1, n_c + 1, 2)
     first = np.full(shape, _UNREACHED, np.int64)
     for b in range(1, n + 1):
         w = u[0] - u[b - 1]
-        if w > limit:
+        if w > max_width:
             break
         first[b, 0, 0, int(w > low)] = w * w
     layers = [None, first]
@@ -166,7 +159,7 @@ def _fill_layers(u, k, n_sd, n_c, rng):
             tgt = cur[b]
             for a in range(b - 1, m - 2, -1):       # the last group is distinct scores a..b-1
                 w = u[a] - u[b - 1]
-                if w > limit:
+                if w > max_width:
                     break
                 ga, ca = gq[a - 1], big[a - 1]
                 if ga > n_sd or ca > n_c:
@@ -182,50 +175,61 @@ def _fill_layers(u, k, n_sd, n_c, rng):
     rng.layers = layers
 
 
-def _tied_paths(u, rng, m, b, s, c, f, value):
-    """Every way to reach the state with exactly `value` as Sp2, as lists of
-    distinct-prefix lengths (the cuts), top cut first."""
-    low, limit = rng.low, rng.width_limit
-    if m == 1:
-        w = u[0] - u[b - 1]
-        if s == 0 and c == 0 and w <= limit and int(w > low) == f and w * w == value:
-            yield []
-        return
-    prev = rng.layers[m - 1]
-    for a in range(b - 1, m - 2, -1):
-        w = u[a] - u[b - 1]
-        if w > limit:
-            break
-        ps, pc = s - rng.gq[a - 1], c - rng.big[a - 1]
-        if ps < 0 or pc < 0:
-            continue
-        if w > low:
-            flags = (0, 1) if f == 1 else ()
-        else:
-            flags = (f,)
-        for pf in flags:
-            if int(prev[a, ps, pc, pf]) + w * w == value:
-                for rest in _tied_paths(u, rng, m - 1, a, ps, pc, pf, value - w * w):
-                    yield rest + [a]
+def _summarise_tied(problem, rng, k, s, c):
+    """Tie summary of every partition that ends in the final state (s, c) with the
+    smallest Sp2, without listing them.
 
-
-def _summarise_tied(problem, rng, k, s, c, value, room):
-    """Tie summary of every partition that ends in the final state (s, c) with Sp2 = value.
-
-    `room` is how many more partitions may be listed before the limit is hit.
+    The partitions are the paths through the states whose stored Sp2 is reached
+    exactly. withinss adds up group by group, so the summary of a state follows
+    from the summaries of the states one group earlier: the number of paths adds
+    up, the lowest withinss is a minimum, and among the paths that reach it the
+    one with the lowest cut positions is kept (cuts are compared from the top
+    grade down, so a longer path inherits the order of its beginning).
     """
-    summary = None
-    listed = 0
-    for path in _tied_paths(problem.u, rng, k, problem.n, s, c, 1, value):
-        listed += 1
-        if listed > room:
-            raise TooManyTiedPartitions(
-                f"more than {TIE_LIST_LIMIT} partitions tie on (Ω′, Ω3); "
-                "refusing to pick from a truncated list")
-        one = TieSummary(1, problem.withinss(path), 1,
-                         tuple(problem.starts[a] for a in path))
-        summary = one.merge(summary)
-    return summary
+    u, starts, layers = problem.u, problem.starts, rng.layers
+    low, max_width, gq, big = rng.low, rng.max_width, rng.gq, rng.big
+    memo = {}
+
+    def reach(m, b, s, c, f):
+        # (paths, lowest withinss, paths that reach it, cuts of the chosen one)
+        state = (m, b, s, c, f)
+        if state in memo:
+            return memo[state]
+        if m == 1:
+            out = (1, problem.group_withinss(0, b), 1, ())
+        else:
+            value = int(layers[m][b, s, c, f])
+            prev = layers[m - 1]
+            paths, lowest, at_lowest, chosen = 0, None, 0, None
+            for a in range(b - 1, m - 2, -1):       # the last group is distinct scores a..b-1
+                w = u[a] - u[b - 1]
+                if w > max_width:
+                    break
+                ps, pc = s - gq[a - 1], c - big[a - 1]
+                if ps < 0 or pc < 0:
+                    continue
+                if w > low:
+                    flags = (0, 1) if f == 1 else ()
+                else:
+                    flags = (f,)
+                for pf in flags:
+                    if int(prev[a, ps, pc, pf]) + w * w != value:
+                        continue
+                    n, ss, n_low, cuts = reach(m - 1, a, ps, pc, pf)
+                    paths += n
+                    ss = ss + problem.group_withinss(a, b)
+                    cuts = cuts + (starts[a],)
+                    if lowest is None or ss < lowest:
+                        lowest, at_lowest, chosen = ss, n_low, cuts
+                    elif ss == lowest:
+                        at_lowest += n_low
+                        # A lower cut position is a larger index in the descending order.
+                        chosen = max(chosen, cuts)
+            out = (paths, lowest, at_lowest, chosen)
+        memo[state] = out
+        return out
+
+    return TieSummary(*reach(k, problem.n, s, c, 1))
 
 
 def _key(o1, o2, o3):
@@ -269,12 +273,12 @@ def best_for_k(problem, k, num_labels, require_theta_le_Theta):
         if (high is not None and high < widest_lower_bound) or low >= span:
             continue
         if high is None:                            # W above every gap: nothing qualifies
-            big, boundary, limit = [0] * len(g), 0, span
+            big, boundary, max_width = [0] * len(g), 0, span
         else:
             big = [int(x >= high) for x in g]
-            boundary, limit = int(gu >= high) + int(gl >= high), high
+            boundary, max_width = int(gu >= high) + int(gl >= high), high
         n_c = min(k - 1, sum(big))
-        rng = _Range(low=low, width_limit=limit, gq=gq, big=big, layers=[])
+        rng = _Range(low=low, max_width=max_width, gq=gq, big=big, layers=[])
         _fill_layers(u, k, n_sd, n_c, rng)
 
         final = rng.layers[k][n][:, :, 1]
@@ -289,8 +293,7 @@ def best_for_k(problem, k, num_labels, require_theta_le_Theta):
             if best_key is None or key > best_key:
                 best_key, ties = key, None
             if key == best_key:
-                room = TIE_LIST_LIMIT - (ties.n_tied if ties else 0)
-                ties = _summarise_tied(problem, rng, k, s, c, sp2, room).merge(ties)
+                ties = _summarise_tied(problem, rng, k, s, c).merge(ties)
     if best_key is None:
         return None
     return BestForK(best_key, ties)
