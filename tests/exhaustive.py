@@ -120,3 +120,51 @@ def random_small_case(rng):
 def separates_equal_scores(scores, cuts):
     xs = sorted(scores, reverse=True)
     return any(xs[c - 1] == xs[c] for c in cuts)
+
+
+# --------------------------------------------------------------------------
+# Reference answers for the comparison methods (omega_ckmeans.baselines)
+# --------------------------------------------------------------------------
+
+def absolute_deviation(xs, cuts):
+    """Sum of distances to the group median (the lower middle value of an even group)."""
+    bounds = [0, *cuts, len(xs)]
+    total = 0
+    for a, b in zip(bounds[:-1], bounds[1:]):
+        g = xs[a:b]
+        median = g[(len(g) - 1) // 2]
+        total += sum(abs(x - median) for x in g)
+    return total
+
+
+def _cut_sets(xs, k):
+    allowed = [c for c in range(1, len(xs)) if xs[c - 1] != xs[c]]
+    return combinations(allowed, k - 1)
+
+
+def lowest_cost_cuts(xs, k, cost):
+    """Cuts of the lowest-cost partition into k groups; equal cost: lower cut positions."""
+    best = None
+    for cuts in _cut_sets(xs, k):
+        key = (cost(xs, cuts), tuple(-c for c in cuts))
+        if best is None or key < best[0]:
+            best = (key, cuts)
+    return None if best is None else best[1]
+
+
+def widest_gap_cuts(xs, k):
+    """Cuts at the k-1 widest gaps; among equally wide choices the smallest sum of
+    squared group widths, then the lower cut positions."""
+    distinct = sorted(set(xs), reverse=True)
+    gaps = sorted((a - b for a, b in zip(distinct[:-1], distinct[1:])), reverse=True)
+    target = sorted(gaps[:k - 1])
+    best = None
+    for cuts in _cut_sets(xs, k):
+        if sorted(xs[c - 1] - xs[c] for c in cuts) != target:
+            continue
+        bounds = [0, *cuts, len(xs)]
+        widths = [xs[a] - xs[b - 1] for a, b in zip(bounds[:-1], bounds[1:])]
+        key = (sum(w * w for w in widths), tuple(-c for c in cuts))
+        if best is None or key < best[0]:
+            best = (key, cuts)
+    return None if best is None else best[1]

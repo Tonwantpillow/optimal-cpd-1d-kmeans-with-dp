@@ -34,11 +34,12 @@ def load_paper_data():
     return out
 
 
-def load_real_data():
-    """The 139 real scores with the second iteration of the manual grading."""
+def load_real_data(column="grade_iter2"):
+    """The 139 real scores with one round of WGF-CPD done by hand in a spreadsheet
+    (grade_iter1: eight grades, grade_iter2: seven)."""
     with open(os.path.join(ROOT, "data", "wgp_manual.csv"), encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
-    return [float(r["score"]) for r in rows], [r["grade_iter2"] for r in rows]
+    return [float(r["score"]) for r in rows], [r[column] for r in rows]
 
 
 @pytest.fixture(scope="session")
