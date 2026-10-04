@@ -2,16 +2,25 @@
 
 > ไฟล์นี้เป็น "หน่วยความจำ" ของโปรเจกต์ สรุปเป้าหมาย งานที่มี และการตัดสินใจสำคัญ
 > เพื่อให้ทุก session (และทีม) หยิบงานต่อได้โดยไม่ต้องเริ่มใหม่
-> อัปเดตล่าสุด: 2026-07-11 (เพิ่มผล implementation + findings)
+> อัปเดตล่าสุด: 2026-10-04 (ปรับให้ตรงกับคำตัดสินใน `docs/analysis/04`–`09`)
 
 ---
 
 ## 1. เป้าหมายของโปรเจกต์ (Goal)
 
-ทำ **optimal 1-D k-means** โดยเปลี่ยน objective function จาก withinss (sum of
-squared within-cluster distances) มาเป็น **Ω′ (Omega prime)** ซึ่งเป็น metric วัด
-"conditional unbiasedness" ของการแบ่งกลุ่ม (grading / CPD — Conditional Performance
-Discretization) แทน — คือหา partition ของคะแนน (1-D) ที่ทำให้ **Ω′ สูงสุด**
+เป้าหมายสามข้อ ตามลำดับ (ผู้ใช้ยืนยัน 2026-10-04; `docs/analysis/04-goal-and-problem-definition.md` ข้อ 1):
+
+1. สร้าง **1-D k-means ตามเปเปอร์ Ckmeans.1d.dp** (Wang & Song, 2011) โดยเปลี่ยน objective
+   function จาก withinss เป็น **Ω′ (Omega prime)** ของเปเปอร์ CPD (PeerJ CS 2804) — หา
+   partition ของคะแนน (1-D) ที่ทำให้ **Ω′ สูงสุด**
+2. ทดลองกับหลาย dataset เพื่อตีพิมพ์ — บทความมาก่อน
+3. ออกแบบระบบและ UI ให้ใช้งานได้จริง สำหรับนักวิจัยและผู้ตัดเกรด — ทำทีหลัง
+
+ลำดับงาน: ตัวหลัก → ทดลอง → UI
+
+> **คำตัดสินและหลักฐานทั้งหมดอยู่ใน `docs/analysis/04`–`09`** (เป้าหมายและนิยามปัญหา `04`,
+> ชั้นใน `05`, ชั้นนอก `06`, กติกาเสมอ / ข้อมูลน้อยเกินไป / ตัวอักษรเกรด `07`, ผลตรวจ `08`,
+> แผนสร้างตัวหลัก `09`) ถ้าไฟล์นี้ขัดกับ `docs/analysis` ให้ถือ `docs/analysis` เป็นหลัก
 
 ---
 
@@ -32,14 +41,26 @@ DP ที่รับประกัน optimal 1-D k-means (objective = withins
 - `calculate_omega()` เวอร์ชันย่อ **ไม่ตรง Ω′ เต็มสมการ** (ใช้ np.std = population,
   ไม่แยก Ω1·Ω2·Ω3) → ถูกแทนที่ด้วย `calculate_omega_prime()` ใหม่ (ดูข้อ 6)
 
-### 2.4 `ggสเปรดชีตไม่มีชื่อ WGP.csv` — ข้อมูล
-⚠️ เป็น blob อ่านข้อความไม่ได้ — **ยังไม่เห็นข้อมูลจริง** ต้องอัปโหลดใหม่เป็น attachment
+### 2.4 `data/wgp_manual.csv` — ข้อมูลจริง
+คะแนนจริง 139 คะแนน พร้อมผลตัดเกรดมือสองรอบ เป็นคะแนนชุดเดียวกับ `file/input/221.xlsx`
+(139 ค่าเท่ากันทุกค่า) จึงมีข้อมูลจริงของโครงการชุดเดียว (`docs/analysis/05` ข้อ 5)
 
 ---
 
 ## 3. ผลลัพธ์ Implementation (ไฟล์ใหม่ในโปรเจกต์)
 
-### `optimal_cpd_omega_prime.py` — โมดูลหลัก
+### `omega_ckmeans/` — แพ็กเกจของวิธีใหม่ (ตัวหลักของโครงการ)
+ใช้ numpy และไลบรารีมาตรฐานเท่านั้น คำนวณบนตารางจำนวนเต็ม ข้อกำหนดอยู่ใน `docs/analysis/05`–`07`
+แผนและเกณฑ์ผ่านอยู่ใน `docs/analysis/09` เทสต์อยู่ใน `tests/` (`python -m pytest`)
+- `evaluate_partition(scores, cuts, num_labels, U, L)` — Ω′ ของการแบ่งใดก็ได้ ใช้ประเมินวิธีอื่นได้
+- `optimal_partition(scores, k, num_labels, U, L)` — การแบ่ง k กลุ่มที่ Ω′ สูงสุดจริง (ชั้นใน)
+- `grade(scores, labels, U, L)` — กติกาครบชุด: เลือกจำนวนเกรดด้วย θ ≤ Θ, กติกาเมื่อเสมอ,
+  กรณีตัดเกรดไม่ได้, และตัวอักษรเกรด
+- `scripts/check_against_prototype.py` — เทียบแพ็กเกจกับต้นแบบใน `docs/analysis/proto/` และวัดเวลา
+
+### `optimal_cpd_omega_prime.py` — โค้ดเดิม ที่ `server.py` ยังใช้
+ไม่ใช่วิธีใหม่ `calculate_omega_prime` มีข้อบกพร่องจากเลขทศนิยมสองจุดที่รู้แล้วและยังไม่ได้แก้
+(`docs/analysis/09` ข้อ 2) จะเปลี่ยนให้เรียกแพ็กเกจใหม่พร้อมงานระบบ
 - `calculate_omega_prime(values_desc, cuts, num_labels, U, L, ddof=1)` — Ω′ ตาม Eq.(2)
 - `exhaustive_optimal(...)` — brute-force C(n-1,k-1) รับประกัน optimal จริง (fixed-k หรือ sweep k)
 - `ckmeans_1d_dp(...)` + `dp_best(...)` — DP O(n²k) หา SSE-optimal ต่อ k แล้วเลือก k ที่ Ω′ สูงสุด
@@ -78,19 +99,21 @@ DP ที่รับประกัน optimal 1-D k-means (objective = withins
      (อยู่ใต้ label ต่ำสุด) → ตัด label ต่ำสุดทิ้ง แล้วคะแนนที่กำพร้ายุบขึ้นไปรวมกับ label ที่เหลือ
    - verify กับ `CPDtemplateV2.xlsx` (ทำมือ 139 คะแนน, |L|=8): iter1 N=8 θ=0 Θ=1 Ω1=0
      → ตัด F → iter2 N=7 θ=1 Θ=1 Ω1=1.0, D กลายเป็น [39.5..35] PVI=4.5 **ตรงเป๊ะ**
+   - ⚠️ **บั๊กที่รู้ ยังไม่ได้แก้** (`docs/analysis/01-verification-2026-09-27.md`): เงื่อนไขหยุดของ
+     `wgf_reduce` ในข้อถัดไป**ไม่ตรงเปเปอร์** Algorithm 1 ใช้ `while j ≤ Θ` และคืน `argmax Ω′`
+     ตามเปเปอร์ข้อมูลจริงได้ N = 7, Ω′ = 0.1168 (เท่ากับที่ตัดมือ) ไม่ใช่ N = 3
    - **เงื่อนไขหยุด: วนจน Θ = 0** (Requirement 1 เป็น *constraint* ไม่ใช่คะแนนที่จะ maximize)
      ผลลัพธ์ที่คืนคือ state สุดท้ายที่ Θ=0 **ไม่ใช่** iteration ที่ Ω′ สูงสุด
      บนข้อมูลจริงนี้: N=8→7→6→5→4→**3** (Θ=0, Ω′=0.0383) ทั้งที่ N=7 มี Ω′=0.1168 สูงกว่า
    - หมายเหตุ: ค่า 0.125 ในชีตเป็น *unconditional* metric คนละตัวกับ Ω′ Eq.(2) — อย่าเอามาเทียบ
 
 4. **⚠️ Ω′ DEGENERACY — finding ที่สำคัญที่สุด**: การหา argmax Ω′ อิสระข้าม k ทุกค่า
-   **ยุบไปที่ N=2 แล้วได้ Ω′=1.0 แบบ trivial** เพราะเมื่อ N<3 → Ω2 ถูกบังคับ =1 และการแบ่ง
-   2 กลุ่มที่ PVI เท่ากัน → σ=0 → Ω3=1 ด้วย
-   → **Ω′ เป็น metric ไว้ "เปรียบเทียบวิธี" ที่ label budget |L| คงที่ ไม่ใช่ objective ที่จะ
-   minimize อิสระข้าม k** เปเปอร์จึงเริ่มที่ |L| เกรดแล้ว "ลด" ตาม Requirement 1 เท่านั้น
-   ไม่เคยค้นลงไปถึง N=2
-   → เวลาใช้กับข้อมูลจริง ควร **fix |L|** (เช่น 8 เกรด) หรือจำกัด N≥3 / ทำแบบ reduce-from-|L|
-   ตาม Algorithm 1 แทนการ sweep k เสรี
+   **ยุบไปที่ N=1 (เกรดเดียวทั้งชั้น) แล้วได้ Ω′=1.0 แบบ trivial** — 9 จาก 11 ชุดทดสอบ
+   (`docs/analysis/04` ข้อ 4) ข้อความฉบับก่อนของไฟล์นี้เขียนว่ายุบที่ N=2 ซึ่งไม่ตรงกับผลนี้
+   → การให้ Ω′ เลือกจำนวนเกรดเองโดยไม่มีเงื่อนไขจึงใช้ไม่ได้
+   → **ทางแก้คือกติกาชั้นนอก θ ≤ Θ** (`docs/analysis/06-outer-rule.md`): เกรดจะถูกเว้นได้ก็ต่อเมื่อ
+   มีช่องว่างที่กว้างพอรองรับ แล้วเลือก Ω′ สูงสุดจากการแบ่งที่ผ่านเงื่อนไขนี้ทุก N = 1…|L|
+   |L| ยังเป็นค่าที่ผู้ใช้ป้อน
 
 5. DP (SSE-optimal) ≠ Ω′-optimal — บน Table 3 exhaustive ชนะ DP ทุก k (เช่น k=2: 1.00 vs 0.22)
    เพราะ SSE กับ Ω′ ให้ partition คนละแบบ
@@ -98,8 +121,10 @@ DP ที่รับประกัน optimal 1-D k-means (objective = withins
 ---
 
 ## 4. คำถามที่ยังค้าง (Open decisions)
-1. **Data**: ต้องได้ WGP.csv จริง (อัปโหลดใหม่เป็น attachment) — ตอนนี้ทดสอบด้วย Table 3
-2. **k policy**: ยืนยันว่าจะ fix |L| (แนะนำ ตาม finding #4) หรือ sweep — ถ้า sweep ต้องกัน degeneracy
+รายการที่เป็นปัจจุบันอยู่ใน `docs/analysis/04-goal-and-problem-definition.md` ข้อ 5
+สถานะของสามข้อเดิมของหัวข้อนี้:
+1. **Data**: ปิดแล้ว — ข้อมูลจริงคือ `data/wgp_manual.csv` (139 คะแนน ชุดเดียวกับ `file/input/221.xlsx`)
+2. **k policy**: ปิดแล้ว — |L| เป็นค่าที่ป้อน ระบบเลือกจำนวนเกรดที่ใช้ด้วยกติกา θ ≤ Θ (`docs/analysis/06`)
 3. **U, L, grade symbols**: ปัจจุบัน default U=100, L=0, เกรด A,B+,B,C+,C,D+,D,F (8 ตัว) — ยืนยัน
 
 ## 5. สถานะ (Status)
@@ -108,8 +133,11 @@ DP ที่รับประกัน optimal 1-D k-means (objective = withins
 - [x] Verify กับ Table 3 (A1=0.08, A2=0.22) — PASS
 - [x] Exhaustive + DP partitioner + benchmark
 - [x] Verify exhaustive ≥ DP — PASS
-- [ ] เข้าถึงข้อมูลจริง (WGP.csv) แล้วรันจริง
-- [ ] ยืนยัน k policy (fix |L| vs sweep) กับผู้ใช้
+- [x] ข้อมูลจริง: `data/wgp_manual.csv` (139 คะแนน)
+- [x] k policy: กติกาชั้นนอก θ ≤ Θ (`docs/analysis/06`)
+- [x] ตัวหลักของวิธีใหม่: แพ็กเกจ `omega_ckmeans` (`docs/analysis/09`)
+
+สถานะและงานถัดไปที่เป็นปัจจุบันอยู่ใน `docs/analysis/04` ข้อ 2 และข้อ 5
 
 ## 7. Tech Stack & UI Design (Web Application)
 - **Architecture**: แยก 2 Services รันด้วย `docker-compose up -d --build` (Port 8000: Backend, Port 5173: Frontend)
