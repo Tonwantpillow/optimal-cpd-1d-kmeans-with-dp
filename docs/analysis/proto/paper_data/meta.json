@@ -1,0 +1,70 @@
+{
+ "EMP1": {
+  "U": 5.0,
+  "L": 0.0,
+  "labels": [
+   "A",
+   "B",
+   "C"
+  ],
+  "reported": {
+   "WGF-CPD": 0.41,
+   "K-CPD": 0.82,
+   "PAM-CPD": 0.4,
+   "Z-score": 0.0
+  }
+ },
+ "EMP2": {
+  "U": 25.0,
+  "L": 5.0,
+  "labels": [
+   "1",
+   "2",
+   "3",
+   "4"
+  ],
+  "reported": {
+   "WGF-CPD": 0.217,
+   "K-CPD": 0.348,
+   "PAM-CPD": 0.217,
+   "Z-score": 0.0
+  }
+ },
+ "STD1": {
+  "U": 4.0,
+  "L": 0.0,
+  "labels": [
+   "AA",
+   "AB",
+   "BB",
+   "BC",
+   "CC",
+   "CD",
+   "DD",
+   "Fail"
+  ],
+  "reported": {
+   "WGF-CPD": 0.76,
+   "K-CPD": 0.68,
+   "PAM-CPD": 0.6,
+   "Z-score": 0.0
+  }
+ },
+ "STD2": {
+  "U": 100.0,
+  "L": 0.0,
+  "labels": [
+   "A",
+   "B",
+   "C",
+   "D",
+   "F"
+  ],
+  "reported": {
+   "WGF-CPD": 0.1,
+   "K-CPD": 0.08,
+   "PAM-CPD": 0.11,
+   "Z-score": 0.0
+  }
+ }
+}
