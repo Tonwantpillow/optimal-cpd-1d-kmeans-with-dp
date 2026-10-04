@@ -6,8 +6,8 @@ import os
 
 import pytest
 
-DATA = os.path.join(os.path.dirname(__file__), "data")
 ROOT = os.path.dirname(os.path.dirname(__file__))
+DATA = os.path.join(ROOT, "data", "cpd_paper")
 
 # Table 3 of the CPD paper (30 scores, |L| = 5, U = 100, L = 0).
 TABLE3 = [82, 80, 76, 75, 72, 70, 69, 69, 68, 68, 67, 65, 65, 62, 61, 59, 58,
