@@ -7,9 +7,9 @@ listed from the highest to the lowest; the `tc*.csv` files are not sorted.
 
 Transcribed from Tables 4–7 of
 
-> Banditwattanawong & Masdisornchote (2025), "Unbiased machine learning-assisted approach for
-> conditional discretization of human performances", PeerJ Computer Science, article 2804,
-> DOI 10.7717/peerj-cs.2804 — published under CC BY 4.0.
+> "Unbiased machine learning-assisted approach for conditional discretization of human
+> performances", PeerJ Computer Science, article 2804 (2025), DOI 10.7717/peerj-cs.2804 —
+> published under CC BY 4.0.
 
 | File | Table | Scores | Grades available | U | L |
 |---|---|---|---|---|---|
