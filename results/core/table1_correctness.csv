@@ -1,0 +1,3 @@
+check,datasets,comparisons,mismatches,note
+"inner layer, random small data",3000,29842,0,
+"complete rule, random small data",1000,1000,0,cannot grade: 112

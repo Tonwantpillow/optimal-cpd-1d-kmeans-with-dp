@@ -1,0 +1,2 @@
+data,partitions tried,N (every partition),cuts (every partition),omega (every partition),tied (every partition),N (grade),cuts (grade),omega (grade),tied (grade),same
+STD1,27840518,8,19 25 41 43 44 46 47,0.822322,1,8,19 25 41 43 44 46 47,0.822322,1,yes

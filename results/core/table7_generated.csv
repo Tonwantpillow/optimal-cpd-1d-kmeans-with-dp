@@ -1,0 +1,13 @@
+group,datasets,M-CPD takes WGF-CPD,M-CPD takes K-CPD,M-CPD takes PAM-CPD,M-CPD result passes theta <= Theta,our omega higher,equal,lower,lower while M-CPD passes theta <= Theta,we cannot grade,M-CPD omega as a share of ours: median,lowest,highest
+suite int,600,224,341,35,574,509,88,3,0,0,0.746,0.141,1.232
+suite int12,90,15,61,14,89,78,12,0,0,0,0.856,0.503,1.000
+suite dec1,120,28,80,12,115,106,14,0,0,0,0.751,0.303,1.000
+all,810,267,482,61,778,693,114,3,0,0,0.766,0.141,1.232
+distribution normal,162,59,93,10,157,150,12,0,0,0,0.653,0.174,1.000
+distribution skew,162,45,100,17,160,142,20,0,0,0,0.774,0.141,1.000
+distribution bimodal,162,26,117,19,162,146,16,0,0,0,0.724,0.274,1.000
+distribution outlier,162,97,63,2,137,137,22,3,0,0,0.796,0.231,1.232
+distribution uniform,162,40,109,13,162,118,44,0,0,0,0.832,0.252,1.000
+5 labels,360,152,187,21,341,302,55,3,0,0,0.697,0.141,1.232
+8 labels,360,100,234,26,348,313,47,0,0,0,0.785,0.185,1.000
+12 labels,90,15,61,14,89,78,12,0,0,0,0.856,0.503,1.000

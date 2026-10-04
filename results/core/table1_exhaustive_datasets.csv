@@ -1,0 +1,5 @@
+data,partitions tried,N (every partition),cuts (every partition),omega (every partition),tied (every partition),N (grade),cuts (grade),omega (grade),tied (grade),same
+EMP1,2557,2,70,0.965852,1,2,70,0.965852,1,yes
+EMP2,176,3,7 28,0.475481,1,3,7 28,0.475481,1,yes
+STD2,12951,4,9 18 27,0.212121,1,4,9 18 27,0.212121,1,yes
+table3,7547,3,5 15,0.362271,1,3,5 15,0.362271,1,yes

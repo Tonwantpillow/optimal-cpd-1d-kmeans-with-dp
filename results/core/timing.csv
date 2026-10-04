@@ -1,0 +1,66 @@
+table,item,quantity,value
+1,EMP1,seconds to try every partition,0.216
+1,EMP2,seconds to try every partition,0.009
+1,STD2,seconds to try every partition,0.540
+1,table3,seconds to try every partition,0.351
+1,EMP1 EMP2 STD2 table3,"partitions tried per second, one process",20834
+5,EMP1,"seconds, main method (fastest of 3)",0.086
+5,EMP1,"seconds, M-CPD re-written (fastest of 3)",0.045
+5,EMP1,main method within 5 seconds,yes
+5,EMP1,"estimated seconds to try every partition, one process",0.1
+5,EMP2,"seconds, main method (fastest of 3)",0.004
+5,EMP2,"seconds, M-CPD re-written (fastest of 3)",0.002
+5,EMP2,main method within 5 seconds,yes
+5,EMP2,"estimated seconds to try every partition, one process",0.0
+5,STD1,"seconds, main method (fastest of 3)",0.322
+5,STD1,"seconds, M-CPD re-written (fastest of 3)",0.074
+5,STD1,main method within 5 seconds,yes
+5,STD1,"estimated seconds to try every partition, one process",1336.3
+5,STD2,"seconds, main method (fastest of 3)",0.038
+5,STD2,"seconds, M-CPD re-written (fastest of 3)",0.012
+5,STD2,main method within 5 seconds,yes
+5,STD2,"estimated seconds to try every partition, one process",0.6
+5,real,"seconds, main method (fastest of 3)",4.280
+5,real,"seconds, M-CPD re-written (fastest of 3)",0.572
+5,real,main method within 30 seconds,yes
+5,real,"estimated seconds to try every partition, one process",2697542.9
+5,real,"estimated days to try every partition, one process",31.2
+5,table3,"seconds, main method (fastest of 3)",0.021
+5,table3,"seconds, M-CPD re-written (fastest of 3)",0.011
+5,table3,main method within 5 seconds,yes
+5,table3,"estimated seconds to try every partition, one process",0.4
+6,"50 students, 0 decimals, 5 labels",seconds for seeds 1 2 3,0.049 0.063 0.057
+6,"50 students, 0 decimals, 5 labels",median seconds,0.057
+6,"50 students, 0 decimals, 8 labels",seconds for seeds 1 2 3,0.194 0.240 0.198
+6,"50 students, 0 decimals, 8 labels",median seconds,0.198
+6,"100 students, 0 decimals, 5 labels",seconds for seeds 1 2 3,0.079 0.086 0.094
+6,"100 students, 0 decimals, 5 labels",median seconds,0.086
+6,"100 students, 0 decimals, 8 labels",seconds for seeds 1 2 3,0.259 0.309 0.318
+6,"100 students, 0 decimals, 8 labels",median seconds,0.309
+6,"200 students, 0 decimals, 5 labels",seconds for seeds 1 2 3,0.136 0.126 0.187
+6,"200 students, 0 decimals, 5 labels",median seconds,0.136
+6,"200 students, 0 decimals, 8 labels",seconds for seeds 1 2 3,0.370 0.468 0.449
+6,"200 students, 0 decimals, 8 labels",median seconds,0.449
+6,"400 students, 0 decimals, 5 labels",seconds for seeds 1 2 3,0.145 0.136 0.151
+6,"400 students, 0 decimals, 5 labels",median seconds,0.145
+6,"400 students, 0 decimals, 8 labels",seconds for seeds 1 2 3,0.418 0.431 0.544
+6,"400 students, 0 decimals, 8 labels",median seconds,0.431
+6,"50 students, 1 decimals, 5 labels",seconds for seeds 1 2 3,0.140 0.213 0.143
+6,"50 students, 1 decimals, 5 labels",median seconds,0.143
+6,"50 students, 1 decimals, 8 labels",seconds for seeds 1 2 3,0.453 0.950 0.496
+6,"50 students, 1 decimals, 8 labels",median seconds,0.496
+6,"100 students, 1 decimals, 5 labels",seconds for seeds 1 2 3,0.419 0.505 0.575
+6,"100 students, 1 decimals, 5 labels",median seconds,0.505
+6,"100 students, 1 decimals, 8 labels",seconds for seeds 1 2 3,1.817 1.823 1.830
+6,"100 students, 1 decimals, 8 labels",median seconds,1.823
+6,"200 students, 1 decimals, 5 labels",seconds for seeds 1 2 3,1.474 1.363 1.617
+6,"200 students, 1 decimals, 5 labels",median seconds,1.474
+6,"200 students, 1 decimals, 8 labels",seconds for seeds 1 2 3,8.636 4.682 5.364
+6,"200 students, 1 decimals, 8 labels",median seconds,5.364
+6,"400 students, 1 decimals, 5 labels",seconds for seeds 1 2 3,3.008 2.713 3.556
+6,"400 students, 1 decimals, 5 labels",median seconds,3.008
+6,"400 students, 1 decimals, 8 labels",seconds for seeds 1 2 3,8.993 9.252 12.123
+6,"400 students, 1 decimals, 8 labels",median seconds,9.252
+6,"400 students, 1 decimals, 8 labels",median within 60 seconds,yes
+7,810 datasets,"seconds, both methods",363.8
+all,whole run,seconds,541.4
