@@ -1,6 +1,7 @@
 # Data
 
-Every file is UTF-8 CSV with a header row. Scores are listed from the highest to the lowest.
+Every file is UTF-8 CSV with a header row. In `cpd_paper/` and `wgp_manual.csv` the scores are
+listed from the highest to the lowest; the `tc*.csv` files are not sorted.
 
 ## `cpd_paper/` — the four datasets of the CPD paper
 
@@ -46,5 +47,5 @@ A copy of these files is kept in `docs/analysis/proto/paper_data/` for the proto
 
 Ten small synthetic score lists (uniform, bimodal, high outlier, low outlier, skewed, normal,
 narrow, small n, five groups, gaps) with a single `score` column. They were in the repository
-before the `omega_ckmeans` package and are used by `test_cpd_cases.py` and by the analysis in
-`docs/analysis/04`.
+before the `omega_ckmeans` package; `test_cpd_cases.py` writes them, and the analysis in
+`docs/analysis/04` uses them.
