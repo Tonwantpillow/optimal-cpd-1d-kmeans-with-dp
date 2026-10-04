@@ -1,0 +1,122 @@
+"""Reference answers by trying every partition.
+
+Deliberately independent of the omega_ckmeans package: Ω′ is recomputed here
+from the definition, group by group, so the package cannot agree with itself
+by construction. Only usable on small data.
+"""
+
+import statistics
+from fractions import Fraction
+from itertools import combinations
+
+SCALE = 100          # scores in these tests have at most two decimals
+
+
+def to_grid(scores, U, L):
+    xs = sorted((round(x * SCALE) for x in scores), reverse=True)
+    return xs, round(U * SCALE), round(L * SCALE)
+
+
+def omega(xs, cuts, num_labels, upper, lower):
+    """(Ω1, Ω2, Ω3, θ, Θ) of one partition; xs descending, on the integer grid."""
+    bounds = [0, *cuts, len(xs)]
+    groups = [xs[a:b] for a, b in zip(bounds[:-1], bounds[1:])]
+    n_groups = len(groups)
+    widths = [g[0] - g[-1] for g in groups]
+    cut_gaps = [groups[i][-1] - groups[i + 1][0] for i in range(n_groups - 1)]
+    widest = max(widths)
+    Theta = sum(gap >= widest for gap in [upper - xs[0], *cut_gaps, xs[-1] - lower])
+    theta = num_labels - n_groups
+
+    o1 = 1.0 if Theta < 1 else min(max(1 - abs(Theta - theta) / Theta, 0.0), 1.0)
+    if n_groups >= 3:
+        adjacent = sorted(a - b for a, b in zip(xs[:-1], xs[1:]))
+        d_min, d_max = sum(adjacent[:n_groups - 1]), sum(adjacent[-(n_groups - 1):])
+        if d_max == d_min:
+            o2 = 1.0
+        else:
+            o2 = min(max((sum(cut_gaps) - d_min) / (d_max - d_min), 0.0), 1.0)
+    else:
+        o2 = 1.0
+    o3 = 1.0 / (1.0 + statistics.stdev(widths) / SCALE) if n_groups >= 2 else 1.0
+    return o1, o2, o3, theta, Theta
+
+
+def withinss(xs, cuts):
+    bounds = [0, *cuts, len(xs)]
+    total = Fraction(0)
+    for a, b in zip(bounds[:-1], bounds[1:]):
+        g = xs[a:b]
+        total += sum(x * x for x in g) - Fraction(sum(g) ** 2, len(g))
+    return total
+
+
+def ranked(scores, n_groups, num_labels, U, L, require_theta_le_Theta):
+    """Every allowed partition into n_groups groups that never separates equal scores,
+    as (key, cuts, Ω′); the key orders them by the tie rule of docs/analysis/07 section 1."""
+    xs, upper, lower = to_grid(scores, U, L)
+    allowed_cuts = [c for c in range(1, len(xs)) if xs[c - 1] != xs[c]]
+    out = []
+    for cuts in combinations(allowed_cuts, n_groups - 1):
+        o1, o2, o3, theta, Theta = omega(xs, cuts, num_labels, upper, lower)
+        if require_theta_le_Theta and theta > Theta:
+            continue
+        key = ((round(o1 * o2 * o3, 12), round(o3, 12)), -withinss(xs, cuts), cuts)
+        out.append((key, cuts, o1 * o2 * o3))
+    return out
+
+
+def summarise(candidates):
+    """dict(cuts, omega, n_tied, decided_by) of the winner, or None."""
+    if not candidates:
+        return None
+    key, cuts, value = max(candidates, key=lambda t: t[0])
+    tied = [t for t in candidates if t[0][0] == key[0]]
+    lowest = [t for t in tied if t[0][1] == key[1]]
+    if len(tied) == 1:
+        decided = "unique"
+    else:
+        decided = "withinss" if len(lowest) == 1 else "cut_position"
+    return dict(cuts=cuts, omega=value, n_tied=len(tied), decided_by=decided)
+
+
+def best_for_k(scores, k, num_labels, U, L, require_theta_le_Theta=False):
+    return summarise(ranked(scores, k, num_labels, U, L, require_theta_le_Theta))
+
+
+def best_overall(scores, num_labels, U, L):
+    """The complete rule: every number of groups 1..|L|, only partitions with θ <= Θ."""
+    n_distinct = len(set(scores))
+    candidates = []
+    for n_groups in range(1, min(num_labels, n_distinct) + 1):
+        candidates += ranked(scores, n_groups, num_labels, U, L, True)
+    return summarise(candidates)
+
+
+def random_small_case(rng):
+    """2-12 scores (whole or half points), 1-9 labels, random U and L."""
+    n = rng.randint(2, 12)
+    kind = rng.choice(["narrow", "int", "even", "dups", "half"])
+    if kind == "narrow":
+        base = rng.randint(30, 80)
+        v = [base + rng.randint(0, 6) for _ in range(n)]
+    elif kind == "int":
+        v = [rng.randint(10, 99) for _ in range(n)]
+    elif kind == "even":
+        start, step = rng.randint(10, 40), rng.choice([2, 5, 7])
+        v = [start + step * i for i in range(n)]
+    elif kind == "dups":
+        pool = [rng.randint(20, 95) for _ in range(rng.randint(2, 5))]
+        v = [rng.choice(pool) for _ in range(n)]
+    else:
+        v = [rng.randint(40, 190) / 2 for _ in range(n)]
+    num_labels = rng.randint(1, 9)
+    # "even" can run past 100; U is never below the highest score (the package refuses that).
+    U = rng.choice([max(100, max(v)), max(100, max(v)), max(v), max(v) + rng.randint(0, 30)])
+    L = rng.choice([0, 0, min(v), max(0, min(v) - rng.randint(0, 30))])
+    return v, num_labels, U, L
+
+
+def separates_equal_scores(scores, cuts):
+    xs = sorted(scores, reverse=True)
+    return any(xs[c - 1] == xs[c] for c in cuts)

@@ -8,5 +8,7 @@ The decisions behind the method are recorded in docs/analysis/04 to 09.
 """
 
 from ._evaluate import PartitionEvaluation, evaluate_partition
+from ._search import OptimalPartition, TooManyTiedPartitions, optimal_partition
 
-__all__ = ["PartitionEvaluation", "evaluate_partition"]
+__all__ = ["OptimalPartition", "PartitionEvaluation", "TooManyTiedPartitions",
+           "evaluate_partition", "optimal_partition"]
