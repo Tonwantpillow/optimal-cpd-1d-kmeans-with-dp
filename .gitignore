@@ -3,3 +3,5 @@ __pycache__/
 .codex/hooks.json
 .impeccable/critique/
 .impeccable/live/
+.venv/
+.pytest_cache/
