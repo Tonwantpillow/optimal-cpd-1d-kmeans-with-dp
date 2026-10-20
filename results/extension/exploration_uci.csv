@@ -1,0 +1,5 @@
+subject,school,students,G3 = 0,G1 = 0,G2 = 0,distinct G1,distinct G2,distinct G3,distinct G3 without the zeros,lowest G3,highest G3
+mathematics,GP,349,34,0,13,17,17,18,17,0,20
+mathematics,MS,46,4,0,0,13,13,14,13,0,19
+portuguese,GP,423,1,1,0,13,14,17,16,0,19
+portuguese,MS,226,14,0,7,16,15,15,14,0,19
