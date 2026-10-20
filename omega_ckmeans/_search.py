@@ -27,6 +27,10 @@ withinss, lower cut positions (at the first cut that differs, from the top
 grade down, the cut at the lower score wins). The partitions that tie on
 (Ω′, Ω3) are never listed: the choice among them, and their number, are
 computed on the graph of the states that reach the best value.
+
+(Ω′, Ω3) is compared exactly, never as rounded floats (docs/analysis/18):
+values that are mathematically equal always compare equal, whichever number of
+groups they came from.
 """
 
 from __future__ import annotations
@@ -38,8 +42,8 @@ from functools import reduce
 
 import numpy as np
 
-from ._evaluate import (COMPARE_DECIMALS, PartitionEvaluation, evaluate_on_grid,
-                        gap_extremes, omega_terms)
+from ._evaluate import (ExactKey, PartitionEvaluation, evaluate_on_grid,
+                        exact_key, gap_extremes)
 from ._grid import build_grid, check_num_labels
 
 _UNREACHED = np.iinfo(np.int64).max // 4
@@ -75,7 +79,7 @@ class TieSummary:
 
 @dataclass(frozen=True)
 class BestForK:
-    key: tuple                  # (Ω′, Ω3) rounded to COMPARE_DECIMALS
+    key: ExactKey               # (Ω′, Ω3) ordered exactly; key[0], key[1] are floats
     ties: TieSummary
 
 
@@ -232,10 +236,6 @@ def _summarise_tied(problem, rng, k, s, c):
     return TieSummary(*reach(k, problem.n, s, c, 1))
 
 
-def _key(o1, o2, o3):
-    return (round(o1 * o2 * o3, COMPARE_DECIMALS), round(o3, COMPARE_DECIMALS))
-
-
 def best_for_k(problem, k, num_labels, require_theta_le_Theta):
     """The best (Ω′, Ω3) over partitions into exactly k groups, with its tie summary.
 
@@ -254,9 +254,8 @@ def best_for_k(problem, k, num_labels, require_theta_le_Theta):
         Theta = int(gu >= span) + int(gl >= span)
         if require_theta_le_Theta and theta > Theta:
             return None
-        o1, o2, o3, _ = omega_terms(1, num_labels, span, span * span, 0, Theta,
-                                    d_min, d_max, scale)
-        return BestForK(_key(o1, o2, o3), TieSummary(1, problem.withinss([]), 1, ()))
+        key = exact_key(1, num_labels, span, span * span, 0, Theta, d_min, d_max, scale)
+        return BestForK(key, TieSummary(1, problem.withinss([]), 1, ()))
 
     if k * span * span >= _UNREACHED:
         raise ValueError("the score range is too wide for this grid resolution")
@@ -287,9 +286,8 @@ def best_for_k(problem, k, num_labels, require_theta_le_Theta):
             if require_theta_le_Theta and theta > Theta:
                 continue
             sp2 = int(final[s, c])
-            o1, o2, o3, _ = omega_terms(k, num_labels, span - s * q, sp2, s * q, Theta,
-                                        d_min, d_max, scale)
-            key = _key(o1, o2, o3)
+            key = exact_key(k, num_labels, span - s * q, sp2, s * q, Theta,
+                            d_min, d_max, scale)
             if best_key is None or key > best_key:
                 best_key, ties = key, None
             if key == best_key:

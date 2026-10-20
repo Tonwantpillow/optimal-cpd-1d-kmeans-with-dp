@@ -20,7 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from ._evaluate import COMPARE_DECIMALS, PartitionEvaluation, evaluate_on_grid
+from ._evaluate import PartitionEvaluation, evaluate_on_grid
 from ._grid import build_grid, check_cuts
 from ._search import Problem, best_for_k
 
@@ -142,7 +142,9 @@ def grade(scores, labels, U, L, decimals=None):
     warnings = []
     if n_distinct < num_labels:
         warnings.append("few_distinct_scores")
-    if round(evaluation.omega_prime, COMPARE_DECIMALS) == 0:
+    # Exactly zero, not "rounds to zero": Ω′ = a / (1 + √v) is zero exactly
+    # when a = Ω1·Ω2 is.
+    if best_key.a == 0:
         warnings.append("omega_zero")
 
     per_n = tuple(

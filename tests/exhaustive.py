@@ -3,13 +3,27 @@
 Deliberately independent of the omega_ckmeans package: Ω′ is recomputed here
 from the definition, group by group, so the package cannot agree with itself
 by construction. Only usable on small data.
+
+Ω′ is compared exactly, like the package but by a separate route: here each
+partition is written out and its (a, v) built from the definition, where
+Ω′ = a / (1 + √v). `cmp_exact` decides between two of them without ever
+taking a square root (docs/analysis/18 section 5).
 """
 
 import statistics
 from fractions import Fraction
 from itertools import combinations
 
-SCALE = 100          # scores in these tests have at most two decimals
+SCALE = 100          # default: scores with at most two decimals
+
+
+def set_scale(decimals):
+    """Use a grid of `decimals` places (0..4) for the calls that follow."""
+    global SCALE
+    if not 0 <= decimals <= 4:
+        raise ValueError("decimals must be in 0..4")
+    SCALE = 10 ** decimals
+    return SCALE
 
 
 def to_grid(scores, U, L):
@@ -42,6 +56,93 @@ def omega(xs, cuts, num_labels, upper, lower):
     return o1, o2, o3, theta, Theta
 
 
+def exact_omega(xs, cuts, num_labels, upper, lower):
+    """(a, v) of one partition as exact Fractions, with Ω′ = a / (1 + √v).
+
+    Written out from the definition, independently of the package: a = Ω1·Ω2
+    and v is the sample variance of the group widths in score units.
+    """
+    bounds = [0, *cuts, len(xs)]
+    groups = [xs[a:b] for a, b in zip(bounds[:-1], bounds[1:])]
+    n_groups = len(groups)
+    widths = [g[0] - g[-1] for g in groups]
+    cut_gaps = [groups[i][-1] - groups[i + 1][0] for i in range(n_groups - 1)]
+    widest = max(widths)
+    Theta = sum(gap >= widest for gap in [upper - xs[0], *cut_gaps, xs[-1] - lower])
+    theta = num_labels - n_groups
+
+    zero, one = Fraction(0), Fraction(1)
+    if Theta < 1:
+        o1 = one
+    else:
+        o1 = min(max(1 - Fraction(abs(Theta - theta), Theta), zero), one)
+    if n_groups >= 3:
+        adjacent = sorted(a - b for a, b in zip(xs[:-1], xs[1:]))
+        d_min, d_max = sum(adjacent[:n_groups - 1]), sum(adjacent[-(n_groups - 1):])
+        if d_max == d_min:
+            o2 = one
+        else:
+            o2 = min(max(Fraction(sum(cut_gaps) - d_min, d_max - d_min), zero), one)
+    else:
+        o2 = one
+    if n_groups >= 2:
+        total = sum(widths)
+        v = Fraction(n_groups * sum(w * w for w in widths) - total * total,
+                     n_groups * (n_groups - 1) * SCALE * SCALE)
+    else:
+        v = zero
+    return o1 * o2, v
+
+
+def _sign(x):
+    return (x > 0) - (x < 0)
+
+
+def cmp_exact(a1, v1, a2, v2):
+    """Sign of a1 / (1 + √v1) − a2 / (1 + √v2), exactly and without square roots."""
+    X = a1 - a2
+    sx = _sign(X)
+    sy = _sign(a1 * a1 * v2 - a2 * a2 * v1)
+    if sx == 0 or sy == 0 or sx == sy:
+        return sx if sx != 0 else sy
+    Z = X * X - a1 * a1 * v2 - a2 * a2 * v1
+    W2 = 4 * a1 * a1 * a2 * a2 * v1 * v2
+    if Z >= 0:
+        bigger_x = 1 if (Z > 0 or W2 > 0) else 0
+    else:
+        bigger_x = _sign(W2 - Z * Z)
+    return sx * bigger_x
+
+
+class ExactOrder:
+    """(Ω′, Ω3) of one partition, ordered exactly; larger Ω3 is a smaller v."""
+    __slots__ = ("a", "v")
+
+    def __init__(self, a, v):
+        self.a, self.v = a, v
+
+    def _cmp(self, other):
+        first = cmp_exact(self.a, self.v, other.a, other.v)
+        return first if first else _sign(other.v - self.v)
+
+    def __eq__(self, other):
+        return self._cmp(other) == 0
+
+    def __lt__(self, other):
+        return self._cmp(other) < 0
+
+    def __gt__(self, other):
+        return self._cmp(other) > 0
+
+    def __le__(self, other):
+        return self._cmp(other) <= 0
+
+    def __ge__(self, other):
+        return self._cmp(other) >= 0
+
+    __hash__ = None
+
+
 def withinss(xs, cuts):
     bounds = [0, *cuts, len(xs)]
     total = Fraction(0)
@@ -53,7 +154,11 @@ def withinss(xs, cuts):
 
 def ranked(scores, n_groups, num_labels, U, L, require_theta_le_Theta):
     """Every allowed partition into n_groups groups that never separates equal scores,
-    as (key, cuts, Ω′); the key orders them by the tie rule of docs/analysis/07 section 1."""
+    as (key, cuts, Ω′); the key orders them by the tie rule of docs/analysis/07 section 1.
+
+    The first element of the key compares (Ω′, Ω3) exactly, so partitions whose
+    Ω′ is mathematically equal always tie, whatever route produced them.
+    """
     xs, upper, lower = to_grid(scores, U, L)
     allowed_cuts = [c for c in range(1, len(xs)) if xs[c - 1] != xs[c]]
     out = []
@@ -61,7 +166,8 @@ def ranked(scores, n_groups, num_labels, U, L, require_theta_le_Theta):
         o1, o2, o3, theta, Theta = omega(xs, cuts, num_labels, upper, lower)
         if require_theta_le_Theta and theta > Theta:
             continue
-        key = ((round(o1 * o2 * o3, 12), round(o3, 12)), -withinss(xs, cuts), cuts)
+        a, v = exact_omega(xs, cuts, num_labels, upper, lower)
+        key = (ExactOrder(a, v), -withinss(xs, cuts), cuts)
         out.append((key, cuts, o1 * o2 * o3))
     return out
 

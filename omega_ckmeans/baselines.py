@@ -16,7 +16,8 @@ groups, then while j <= Θ round j uses |L| - j groups, Θ being that of the
 latest round; the round with the highest Ω′ is returned.
 
 Equal scores always stay in one group. When costs are equal the lower cut
-positions win, as in the main method.
+positions win, as in the main method. Ω′ is compared exactly, as in the main
+method (docs/analysis/18).
 
 This module is deliberately not exported from `omega_ckmeans`: import it as
 `omega_ckmeans.baselines`.
@@ -24,7 +25,7 @@ This module is deliberately not exported from `omega_ckmeans`: import it as
 
 from __future__ import annotations
 
-from ._evaluate import COMPARE_DECIMALS, evaluate_on_grid
+from ._evaluate import compare_omega, evaluate_on_grid
 from ._grid import build_grid, check_num_labels
 from ._search import Problem
 
@@ -166,7 +167,8 @@ def _loop_on_grid(problem, num_labels, method):
 
     chosen = tried[0]                               # the earliest round wins a tie
     for result in tried[1:]:
-        if round(result.omega_prime, COMPARE_DECIMALS) > round(chosen.omega_prime, COMPARE_DECIMALS):
+        if compare_omega(result.exact_a, result.exact_v,
+                         chosen.exact_a, chosen.exact_v) > 0:
             chosen = result
     return chosen, tried
 
@@ -194,7 +196,7 @@ def m_cpd(scores, num_labels, U, L, decimals=None):
     results = {method: _loop_on_grid(problem, num_labels, method)[0] for method in METHODS}
     chosen = METHODS[0]
     for method in METHODS[1:]:
-        if round(results[method].omega_prime, COMPARE_DECIMALS) \
-                > round(results[chosen].omega_prime, COMPARE_DECIMALS):
+        a, b = results[method], results[chosen]
+        if compare_omega(a.exact_a, a.exact_v, b.exact_a, b.exact_v) > 0:
             chosen = method
     return chosen, results[chosen], results
