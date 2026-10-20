@@ -499,7 +499,7 @@ def table6():
 class Tally:
     def __init__(self):
         self.count = self.passes = self.higher = self.equal = self.lower = 0
-        self.lower_and_passes = self.cannot_grade = 0
+        self.lower_and_passes = self.cannot_grade = self.most_tied = 0
         self.taken = {method: 0 for method in baselines.METHODS}
         self.shares = []
 
@@ -510,6 +510,7 @@ class Tally:
         if ours.status != "ok":
             self.cannot_grade += 1
             return
+        self.most_tied = max(self.most_tied, ours.n_tied)
         a, b = round(ours.evaluation.omega_prime, 12), round(result.omega_prime, 12)
         self.higher += a > b
         self.equal += a == b
@@ -524,7 +525,7 @@ class Tally:
         median = shares[len(shares) // 2]
         return [label, self.count, self.taken["WGF-CPD"], self.taken["K-CPD"],
                 self.taken["PAM-CPD"], self.passes, self.higher, self.equal, self.lower,
-                self.lower_and_passes, self.cannot_grade,
+                self.lower_and_passes, self.cannot_grade, self.most_tied,
                 f"{median:.3f}", f"{shares[0]:.3f}", f"{shares[-1]:.3f}"]
 
 
@@ -551,6 +552,7 @@ def table7():
               ["group", "datasets", "M-CPD takes WGF-CPD", "M-CPD takes K-CPD",
                "M-CPD takes PAM-CPD", "M-CPD result passes theta <= Theta", "our omega higher",
                "equal", "lower", "lower while M-CPD passes theta <= Theta", "we cannot grade",
+               "most tied partitions of ours",
                "M-CPD omega as a share of ours: median", "lowest", "highest"], rows)
 
 
