@@ -257,6 +257,12 @@ def part_ou(decimals=1):
         scores = list(klass.scores)
         for labels in (GRADES5, GRADES8):
             where = f"Open University {klass.name} {len(labels)} grades"
+            # Our method on its own, which is what the article's time table and
+            # figure need; `all_methods` below also runs the three comparison
+            # methods, so its time is the two together.
+            _, ours_seconds = timed(
+                lambda: omega_ckmeans.grade(scores, labels, klass.U, klass.L))
+            graded_within_the_limit(ours_seconds, where)
             (methods, winner, tied), seconds = timed(
                 lambda: all_methods(scores, labels, klass.U, klass.L))
             graded_within_the_limit(seconds, where)
@@ -272,11 +278,14 @@ def part_ou(decimals=1):
                     per_grade(methods["M-CPD"]["letters"], labels)]
             rows.append(row)
             TIMES.append((tag, f"{klass.name}, {len(labels)} grades",
+                          "seconds, ours", f"{ours_seconds:.3f}"))
+            TIMES.append((tag, f"{klass.name}, {len(labels)} grades",
                           "seconds, ours and the three methods", f"{seconds:.3f}"))
             TIMES.append((tag, f"{klass.name}, {len(labels)} grades",
                           "seconds, M-CPD", f"{mcpd_seconds:.3f}"))
             row += [f"{seconds:.3f}", f"{mcpd_seconds:.3f}"]
-            say(f"  {klass.name:12} {len(labels)} grades  {seconds:7.1f}s")
+            say(f"  {klass.name:12} {len(labels)} grades  "
+                f"ours {ours_seconds:6.1f}s  with the three methods {seconds:6.1f}s")
     # The time columns must not sit in the table that has to match byte for byte.
     write_csv(name_of[decimals], OU_HEADER[:-2], [r[:-2] for r in rows])
     say(f"{tag}: {len(rows)} rows -> results/extension/{name_of[decimals]}")
