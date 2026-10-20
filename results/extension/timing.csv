@@ -1,0 +1,144 @@
+part,item,quantity,value
+uci,whole part,seconds,0.8
+case,whole part,seconds,4.4
+bounds,whole part,seconds,18.1
+large,"500 students, 0 decimals",seconds,0.5
+large,"500 students, 1 decimals",seconds,12.8
+large,"500 students, 2 decimals",seconds,51.5
+large,"1000 students, 0 decimals",seconds,0.9
+large,"1000 students, 1 decimals",seconds,26.3
+large,"1000 students, 2 decimals",seconds,140.9
+large,"2000 students, 0 decimals",seconds,0.6
+large,"2000 students, 1 decimals",seconds,32.8
+large,whole part,seconds,266.3
+stability,"EMP1, 3 grades",seconds,8.6
+stability,"EMP2, 4 grades",seconds,0.9
+stability,"STD1, 8 grades",seconds,15.6
+stability,"STD2, 5 grades",seconds,2.4
+stability,"real, 8 grades",seconds,458.8
+stability,"table3, 5 grades",seconds,1.4
+stability,"mat-GP, 5 grades",seconds,4.2
+stability,"mat-GP, 8 grades",seconds,10.7
+stability,"mat-MS, 5 grades",seconds,0.9
+stability,"mat-MS, 8 grades",seconds,1.6
+stability,"por-GP, 5 grades",seconds,5.0
+stability,"por-GP, 8 grades",seconds,11.4
+stability,"por-MS, 5 grades",seconds,3.1
+stability,"por-MS, 8 grades",seconds,5.3
+stability,whole part,seconds,530.0
+ou,"AAA-2013J, 5 grades","seconds, ours and the three methods",2.001
+ou,"AAA-2013J, 5 grades","seconds, M-CPD",0.538
+ou,"AAA-2013J, 8 grades","seconds, ours and the three methods",5.392
+ou,"AAA-2013J, 8 grades","seconds, M-CPD",1.177
+ou,"AAA-2014J, 5 grades","seconds, ours and the three methods",2.008
+ou,"AAA-2014J, 5 grades","seconds, M-CPD",0.496
+ou,"AAA-2014J, 8 grades","seconds, ours and the three methods",5.390
+ou,"AAA-2014J, 8 grades","seconds, M-CPD",0.846
+ou,"BBB-2013B, 5 grades","seconds, ours and the three methods",12.498
+ou,"BBB-2013B, 5 grades","seconds, M-CPD",3.464
+ou,"BBB-2013B, 8 grades","seconds, ours and the three methods",31.267
+ou,"BBB-2013B, 8 grades","seconds, M-CPD",6.273
+ou,"BBB-2013J, 5 grades","seconds, ours and the three methods",15.907
+ou,"BBB-2013J, 5 grades","seconds, M-CPD",4.257
+ou,"BBB-2013J, 8 grades","seconds, ours and the three methods",37.483
+ou,"BBB-2013J, 8 grades","seconds, M-CPD",7.339
+ou,"BBB-2014B, 5 grades","seconds, ours and the three methods",11.169
+ou,"BBB-2014B, 5 grades","seconds, M-CPD",3.246
+ou,"BBB-2014B, 8 grades","seconds, ours and the three methods",27.996
+ou,"BBB-2014B, 8 grades","seconds, M-CPD",5.890
+ou,"BBB-2014J, 5 grades","seconds, ours and the three methods",11.703
+ou,"BBB-2014J, 5 grades","seconds, M-CPD",3.295
+ou,"BBB-2014J, 8 grades","seconds, ours and the three methods",29.000
+ou,"BBB-2014J, 8 grades","seconds, M-CPD",5.730
+ou,"CCC-2014B, 5 grades","seconds, ours and the three methods",11.810
+ou,"CCC-2014B, 5 grades","seconds, M-CPD",3.401
+ou,"CCC-2014B, 8 grades","seconds, ours and the three methods",28.847
+ou,"CCC-2014B, 8 grades","seconds, M-CPD",5.737
+ou,"CCC-2014J, 5 grades","seconds, ours and the three methods",18.216
+ou,"CCC-2014J, 5 grades","seconds, M-CPD",5.547
+ou,"CCC-2014J, 8 grades","seconds, ours and the three methods",46.412
+ou,"CCC-2014J, 8 grades","seconds, M-CPD",9.246
+ou,"DDD-2013B, 5 grades","seconds, ours and the three methods",9.869
+ou,"DDD-2013B, 5 grades","seconds, M-CPD",2.686
+ou,"DDD-2013B, 8 grades","seconds, ours and the three methods",23.792
+ou,"DDD-2013B, 8 grades","seconds, M-CPD",4.705
+ou,"DDD-2013J, 5 grades","seconds, ours and the three methods",12.660
+ou,"DDD-2013J, 5 grades","seconds, M-CPD",3.642
+ou,"DDD-2013J, 8 grades","seconds, ours and the three methods",32.390
+ou,"DDD-2013J, 8 grades","seconds, M-CPD",6.273
+ou,"DDD-2014B, 5 grades","seconds, ours and the three methods",8.858
+ou,"DDD-2014B, 5 grades","seconds, M-CPD",2.415
+ou,"DDD-2014B, 8 grades","seconds, ours and the three methods",22.079
+ou,"DDD-2014B, 8 grades","seconds, M-CPD",4.190
+ou,"DDD-2014J, 5 grades","seconds, ours and the three methods",6.465
+ou,"DDD-2014J, 5 grades","seconds, M-CPD",1.871
+ou,"DDD-2014J, 8 grades","seconds, ours and the three methods",16.356
+ou,"DDD-2014J, 8 grades","seconds, M-CPD",3.223
+ou,"EEE-2013J, 5 grades","seconds, ours and the three methods",6.479
+ou,"EEE-2013J, 5 grades","seconds, M-CPD",1.805
+ou,"EEE-2013J, 8 grades","seconds, ours and the three methods",16.924
+ou,"EEE-2013J, 8 grades","seconds, M-CPD",3.399
+ou,"EEE-2014B, 5 grades","seconds, ours and the three methods",3.782
+ou,"EEE-2014B, 5 grades","seconds, M-CPD",1.040
+ou,"EEE-2014B, 8 grades","seconds, ours and the three methods",9.646
+ou,"EEE-2014B, 8 grades","seconds, M-CPD",1.785
+ou,"EEE-2014J, 5 grades","seconds, ours and the three methods",6.287
+ou,"EEE-2014J, 5 grades","seconds, M-CPD",1.727
+ou,"EEE-2014J, 8 grades","seconds, ours and the three methods",15.887
+ou,"EEE-2014J, 8 grades","seconds, M-CPD",2.980
+ou,"FFF-2013B, 5 grades","seconds, ours and the three methods",3.907
+ou,"FFF-2013B, 5 grades","seconds, M-CPD",1.075
+ou,"FFF-2013B, 8 grades","seconds, ours and the three methods",9.679
+ou,"FFF-2013B, 8 grades","seconds, M-CPD",2.143
+ou,"FFF-2013J, 5 grades","seconds, ours and the three methods",4.362
+ou,"FFF-2013J, 5 grades","seconds, M-CPD",1.283
+ou,"FFF-2013J, 8 grades","seconds, ours and the three methods",10.741
+ou,"FFF-2013J, 8 grades","seconds, M-CPD",2.143
+ou,"FFF-2014B, 5 grades","seconds, ours and the three methods",3.441
+ou,"FFF-2014B, 5 grades","seconds, M-CPD",0.974
+ou,"FFF-2014B, 8 grades","seconds, ours and the three methods",9.733
+ou,"FFF-2014B, 8 grades","seconds, M-CPD",1.715
+ou,"FFF-2014J, 5 grades","seconds, ours and the three methods",4.113
+ou,"FFF-2014J, 5 grades","seconds, M-CPD",1.168
+ou,"FFF-2014J, 8 grades","seconds, ours and the three methods",10.308
+ou,"FFF-2014J, 8 grades","seconds, M-CPD",2.021
+ou,whole part,seconds,666.4
+bounds,"AAA-2013J, 5 grades","seconds, four runs",6.0
+bounds,"AAA-2013J, 8 grades","seconds, four runs",15.7
+bounds,"AAA-2014J, 5 grades","seconds, four runs",5.3
+bounds,"AAA-2014J, 8 grades","seconds, four runs",14.9
+bounds,"BBB-2013B, 5 grades","seconds, four runs",36.0
+bounds,"BBB-2013B, 8 grades","seconds, four runs",90.3
+bounds,"BBB-2013J, 5 grades","seconds, four runs",43.5
+bounds,"BBB-2013J, 8 grades","seconds, four runs",109.2
+bounds,"BBB-2014B, 5 grades","seconds, four runs",33.3
+bounds,"BBB-2014B, 8 grades","seconds, four runs",85.4
+bounds,"BBB-2014J, 5 grades","seconds, four runs",34.0
+bounds,"BBB-2014J, 8 grades","seconds, four runs",86.8
+bounds,"CCC-2014B, 5 grades","seconds, four runs",11.6
+bounds,"CCC-2014B, 8 grades","seconds, four runs",28.5
+bounds,"CCC-2014J, 5 grades","seconds, four runs",55.6
+bounds,"CCC-2014J, 8 grades","seconds, four runs",138.7
+bounds,"DDD-2013B, 5 grades","seconds, four runs",28.4
+bounds,"DDD-2013B, 8 grades","seconds, four runs",71.4
+bounds,"DDD-2013J, 5 grades","seconds, four runs",38.2
+bounds,"DDD-2013J, 8 grades","seconds, four runs",96.6
+bounds,"DDD-2014B, 5 grades","seconds, four runs",25.6
+bounds,"DDD-2014B, 8 grades","seconds, four runs",65.1
+bounds,"DDD-2014J, 5 grades","seconds, four runs",19.2
+bounds,"DDD-2014J, 8 grades","seconds, four runs",50.5
+bounds,"EEE-2013J, 5 grades","seconds, four runs",20.1
+bounds,"EEE-2013J, 8 grades","seconds, four runs",50.2
+bounds,"EEE-2014B, 5 grades","seconds, four runs",11.8
+bounds,"EEE-2014B, 8 grades","seconds, four runs",28.9
+bounds,"EEE-2014J, 5 grades","seconds, four runs",18.9
+bounds,"EEE-2014J, 8 grades","seconds, four runs",47.9
+bounds,"FFF-2013B, 5 grades","seconds, four runs",11.3
+bounds,"FFF-2013B, 8 grades","seconds, four runs",28.6
+bounds,"FFF-2013J, 5 grades","seconds, four runs",12.8
+bounds,"FFF-2013J, 8 grades","seconds, four runs",32.4
+bounds,"FFF-2014B, 5 grades","seconds, four runs",10.5
+bounds,"FFF-2014B, 8 grades","seconds, four runs",26.3
+bounds,"FFF-2014J, 5 grades","seconds, four runs",12.1
+bounds,"FFF-2014J, 8 grades","seconds, four runs",30.5
+bounds-ou,whole part,seconds,1532.9

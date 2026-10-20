@@ -1,0 +1,11 @@
+{
+ "python": "3.11.9",
+ "python_implementation": "CPython",
+ "numpy": "2.4.6",
+ "operating_system": "Windows 10 (10.0.19045)",
+ "architecture": "AMD64",
+ "processor": "Intel64 Family 6 Model 142 Stepping 12, GenuineIntel",
+ "logical_processors": 8,
+ "commit": "c21a703a86765ec90938af5fa50416bac2661eb8",
+ "code_and_data_differ_from_commit": false
+}
