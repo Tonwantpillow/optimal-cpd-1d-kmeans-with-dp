@@ -4,6 +4,7 @@ Run from the repository root, one part at a time:
 
     python experiments/extension_tables.py uci           section 3.4, 32 rows
     python experiments/extension_tables.py ou            section 3.3, the public classes
+    python experiments/extension_tables.py ou-int        section 3.2, the same at whole numbers
     python experiments/extension_tables.py stability     section 4
     python experiments/extension_tables.py bounds        section 5
     python experiments/extension_tables.py large         section 6
@@ -11,9 +12,9 @@ Run from the repository root, one part at a time:
     python experiments/extension_tables.py tables        rebuild tables.md from the csv files
 
 Each part writes its own files to results/extension/ as soon as it finishes, so
-the parts can be run separately and in any order. `ou`, and the Open University
-half of `bounds`, say so plainly and stop if the data is not there; they never
-skip in silence.
+the parts can be run separately and in any order. `ou`, `ou-int` and
+`bounds-ou` say so plainly and stop if the data is not there; they never skip
+in silence.
 
 Every file except timing.csv is identical, byte for byte, on a second run: all
 measured times are kept in timing.csv and nowhere else.
@@ -236,6 +237,17 @@ def require_open_university():
 
 
 def part_ou(decimals=1):
+    """The Open University table at one resolution.
+
+    decimals=1 is the main table (docs/analysis/15 section 3.3); decimals=0 is
+    the supplementary one at whole numbers that section 3.2 asks for, where the
+    reader rounds half up from the exact total rather than from the one-decimal
+    value.
+    """
+    name_of = {1: "open_university.csv", 0: "open_university_whole.csv"}
+    if decimals not in name_of:
+        raise ValueError("decimals must be 0 or 1")
+    tag = "ou" if decimals == 1 else "ou-int"
     load = require_open_university()
     classes = load(decimals)
     if not classes:
@@ -259,15 +271,15 @@ def part_ou(decimals=1):
             row += [winner, per_grade(methods["ours"]["letters"], labels),
                     per_grade(methods["M-CPD"]["letters"], labels)]
             rows.append(row)
-            TIMES.append(("ou", f"{klass.name}, {len(labels)} grades",
+            TIMES.append((tag, f"{klass.name}, {len(labels)} grades",
                           "seconds, ours and the three methods", f"{seconds:.3f}"))
-            TIMES.append(("ou", f"{klass.name}, {len(labels)} grades",
+            TIMES.append((tag, f"{klass.name}, {len(labels)} grades",
                           "seconds, M-CPD", f"{mcpd_seconds:.3f}"))
             row += [f"{seconds:.3f}", f"{mcpd_seconds:.3f}"]
             say(f"  {klass.name:12} {len(labels)} grades  {seconds:7.1f}s")
     # The time columns must not sit in the table that has to match byte for byte.
-    write_csv("open_university.csv", OU_HEADER[:-2], [r[:-2] for r in rows])
-    say(f"ou: {len(rows)} rows -> results/extension/open_university.csv")
+    write_csv(name_of[decimals], OU_HEADER[:-2], [r[:-2] for r in rows])
+    say(f"{tag}: {len(rows)} rows -> results/extension/{name_of[decimals]}")
     return rows
 
 
@@ -601,6 +613,9 @@ SECTIONS = [
     ("The UCI classes", "uci.csv", "docs/analysis/15 section 3.4."),
     ("The Open University classes", "open_university.csv",
      "docs/analysis/15 section 3.3; scores rounded to one decimal place."),
+    ("The Open University classes at whole numbers", "open_university_whole.csv",
+     "docs/analysis/15 section 3.2, the supplementary table: the same classes with "
+     "the scores rounded half up to whole numbers from the exact total."),
     ("Stability when one score moves", "stability.csv",
      "docs/analysis/15 section 4: every student in turn, one step up and one step down."),
     ("Sensitivity to U and L", "bounds.csv", "docs/analysis/15 section 5."),
@@ -638,7 +653,8 @@ def write_tables_md():
 
 # --------------------------------------------------------------------------
 
-PARTS = ("uci", "ou", "stability", "bounds", "bounds-ou", "large", "case", "tables")
+PARTS = ("uci", "ou", "ou-int", "stability", "bounds", "bounds-ou", "large", "case",
+         "tables")
 
 
 def main():
@@ -659,6 +675,8 @@ def main():
             part_uci()
         elif args.part == "ou":
             part_ou()
+        elif args.part == "ou-int":
+            part_ou(decimals=0)
         elif args.part == "stability":
             part_stability(max(1, min(4, args.processes)))
         elif args.part == "bounds":
