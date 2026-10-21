@@ -1,4 +1,4 @@
-"""The core tables of the article (docs/analysis/12 section 6).
+"""The core tables of the article.
 
 Run from the repository root:
 

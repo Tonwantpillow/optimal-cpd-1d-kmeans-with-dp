@@ -1,4 +1,4 @@
-"""Classes and scores from the UCI Student Performance dataset (docs/analysis/15 section 3.1).
+"""Classes and scores from the UCI Student Performance dataset.
 
 One class is a subject and a school: mat-GP, mat-MS, por-GP, por-MS. The score
 column is G1, G2 or G3 (whole numbers 0-20, so U = 20 and L = 0), and the

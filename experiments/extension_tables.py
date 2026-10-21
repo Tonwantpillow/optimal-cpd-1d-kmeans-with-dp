@@ -1,4 +1,4 @@
-"""The extension tables of the article (docs/analysis/15 sections 3 to 7).
+"""The extension tables of the article.
 
 Run from the repository root, one part at a time:
 
@@ -19,9 +19,7 @@ in silence.
 Every file except timing.csv is identical, byte for byte, on a second run: all
 measured times are kept in timing.csv and nowhere else.
 
-Only the package's own functions are used for grading. The reference behaviour
-for the stability and bounds parts is docs/analysis/15 section 8 (the pilots
-are read, never imported).
+Only the package's own functions are used for grading.
 """
 
 from __future__ import annotations
@@ -65,7 +63,7 @@ def say(text):
 
 
 class Stop(Exception):
-    """A criterion of docs/analysis/15 was not met: stop, do not adjust anything."""
+    """A fixed criterion was not met: stop, do not adjust anything."""
 
 
 # --------------------------------------------------------------------------
@@ -112,7 +110,7 @@ def letters_of(scores, cuts, labels, U, L):
 
     The letters follow place_labels; when a result leaves more grades unused
     than it has qualifying gaps (θ > Θ) the groups take the grades from the
-    top and that is counted (docs/analysis/15 section 2).
+    top and that is counted.
     """
     placed = omega_ckmeans.place_labels(scores, cuts, labels, U, L)
     fallback = placed is None
@@ -179,7 +177,7 @@ def graded_within_the_limit(seconds, where):
 
 
 # --------------------------------------------------------------------------
-# part a: the UCI classes (docs/analysis/15 section 3.4)
+# part a: the UCI classes
 # --------------------------------------------------------------------------
 
 UCI_TABLES = (("G3", "G3", False), ("G1", "G1", False), ("G2", "G2", False),
@@ -216,7 +214,7 @@ def part_uci():
 
 
 # --------------------------------------------------------------------------
-# part b: the Open University classes (docs/analysis/15 section 3.3)
+# part b: the Open University classes
 # --------------------------------------------------------------------------
 
 OU_HEADER = ["class", "grades", "decimals", "students", "distinct scores",
@@ -239,10 +237,9 @@ def require_open_university():
 def part_ou(decimals=1):
     """The Open University table at one resolution.
 
-    decimals=1 is the main table (docs/analysis/15 section 3.3); decimals=0 is
-    the supplementary one at whole numbers that section 3.2 asks for, where the
-    reader rounds half up from the exact total rather than from the one-decimal
-    value.
+    decimals=1 is the main table; decimals=0 is the supplementary one at whole
+    numbers, where the reader rounds half up from the exact total rather than
+    from the one-decimal value.
     """
     name_of = {1: "open_university.csv", 0: "open_university_whole.csv"}
     if decimals not in name_of:
@@ -293,7 +290,7 @@ def part_ou(decimals=1):
 
 
 # --------------------------------------------------------------------------
-# parts c: stability (docs/analysis/15 section 4)
+# parts c: stability
 # --------------------------------------------------------------------------
 
 def step_of(scores, U, L):
@@ -398,7 +395,7 @@ def part_stability(processes):
 
 
 # --------------------------------------------------------------------------
-# part d: sensitivity to U and L (docs/analysis/15 section 5)
+# part d: sensitivity to U and L
 # --------------------------------------------------------------------------
 
 BOUNDS_HEADER = ["dataset", "grades", "highest score", "lowest score", "method",
@@ -463,7 +460,7 @@ def part_bounds_ou(decimals=1):
 
 
 # --------------------------------------------------------------------------
-# part e: large classes (docs/analysis/15 section 6)
+# part e: large classes
 # --------------------------------------------------------------------------
 
 LARGE_SIZES = ((500, 0), (500, 1), (500, 2), (1000, 0), (1000, 1), (1000, 2),
@@ -495,7 +492,7 @@ def part_large():
 
 
 # --------------------------------------------------------------------------
-# part f: the case study (docs/analysis/15 section 7)
+# part f: the case study
 # --------------------------------------------------------------------------
 
 CASE_HEADER = ["grade", "ours students", "ours highest", "ours lowest",
@@ -619,21 +616,23 @@ def csv_as_markdown(name):
 
 
 SECTIONS = [
-    ("The UCI classes", "uci.csv", "docs/analysis/15 section 3.4."),
+    ("The UCI classes", "uci.csv", "Four classes, each at 5 and at 8 grades."),
     ("The Open University classes", "open_university.csv",
-     "docs/analysis/15 section 3.3; scores rounded to one decimal place."),
+     "Nineteen classes, each at 5 and at 8 grades; scores to one decimal place."),
     ("The Open University classes at whole numbers", "open_university_whole.csv",
-     "docs/analysis/15 section 3.2, the supplementary table: the same classes with "
-     "the scores rounded half up to whole numbers from the exact total."),
+     "The supplementary table: the same classes with the scores rounded half up "
+     "to whole numbers from the exact total."),
     ("Stability when one score moves", "stability.csv",
-     "docs/analysis/15 section 4: every student in turn, one step up and one step down."),
-    ("Sensitivity to U and L", "bounds.csv", "docs/analysis/15 section 5."),
+     "Every student in turn, one step up and one step down."),
+    ("Sensitivity to U and L", "bounds.csv",
+     "The declared bounds replaced by the highest and lowest score in the data."),
     ("Sensitivity to U and L, the Open University classes",
-     "bounds_open_university.csv", "docs/analysis/15 section 5."),
+     "bounds_open_university.csv",
+     "The declared bounds replaced by the highest and lowest score in the data."),
     ("Large classes", "large_classes.csv",
-     "docs/analysis/15 section 6; times are in timing.csv."),
+     "Generated classes of 500 to 2,000 students; times are in timing.csv."),
     ("Case study: the grades of each method", "case_study.csv",
-     "docs/analysis/15 section 7."),
+     "The 139 real scores against the same method worked by hand."),
     ("Case study: the two gradings against each other", "case_study_crosstab.csv", ""),
     ("Case study: the terms of the measure", "case_study_terms.csv", ""),
     ("Case study: students in common", "case_study_summary.csv", ""),

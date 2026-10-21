@@ -1,4 +1,4 @@
-"""A first look at the public datasets (docs/analysis/15 step E1). No grading is run.
+"""A first look at the public datasets. No grading is run.
 
 Run from the repository root:
 
@@ -11,7 +11,7 @@ Reads data/public/ and writes, as UTF-8, to results/extension/:
     exploration_open_university_weights.csv   one row per assessment
     exploration_uci.csv                  one row per subject and school
 
-Open University scores follow the rule of docs/analysis/15 section 3.2:
+Open University scores follow the rule set before the data was seen:
 the sum of weight x score / 100 over the assessments that are not exams, an
 assessment with no record or with an empty score counting as 0, for every
 student of the presentation whose final result is not Withdrawn. The sum is
@@ -247,7 +247,7 @@ def main():
         "# Exploration of the public datasets",
         "",
         "Written by `python experiments/explore_public_data.py`; do not edit by hand.",
-        "No grading is run here. The rules referred to are those of `docs/analysis/15` section 3.",
+        "No grading is run here; the rules below were set before the data was seen.",
         "",
         "## Number of data rows",
         "",

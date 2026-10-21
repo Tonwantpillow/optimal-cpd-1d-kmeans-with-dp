@@ -1,4 +1,4 @@
-"""The two figures of the article (docs/analysis/16 section 4).
+"""The two figures of the article.
 
 Run from the repository root:
 

@@ -1,4 +1,4 @@
-"""Classes and scores from the Open University dataset (docs/analysis/15 section 3.2).
+"""Classes and scores from the Open University dataset.
 
 One class is a module presentation (code_module, code_presentation) whose
 assessments that are not exams carry weights summing to exactly 100; the others
