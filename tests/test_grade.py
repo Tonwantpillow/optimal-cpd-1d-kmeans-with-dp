@@ -82,7 +82,13 @@ def test_main_datasets(name):
 
 
 def test_letters_match_the_paper_and_the_manual_grading():
-    """The complete rule against the grades worked out by hand."""
+    """Where the letters land, against gradings done outside this package.
+
+    Only the placement is checked, not the whole rule: each partition is given
+    to place_labels and the letters it returns are compared with the grades the
+    paper prints for its four datasets, with the two partitions of its Table 3,
+    and with the 139 real scores graded by hand.
+    """
     ok = total = 0
     for d in load_paper_data().values():
         for printed in d["printed"].values():
