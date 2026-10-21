@@ -1,4 +1,4 @@
-"""Step 1 of docs/analysis/09: evaluate_partition."""
+"""evaluate_partition: Ω′ of a given partition."""
 
 import random
 
@@ -9,7 +9,7 @@ from conftest import TABLE3, cuts_from_labels
 from omega_ckmeans import evaluate_partition
 from optimal_cpd_omega_prime import calculate_omega_prime
 
-# Values this package computes for Tables 4-7 (docs/analysis/05 section 7).
+# Values this package computes for Tables 4-7 of the paper.
 # STD1 K-CPD is 0.3424, not the 0.68 printed in the paper: the paper's table
 # contradicts itself in that cell.
 PAPER_TABLES = {
@@ -82,7 +82,7 @@ def test_agrees_with_the_float_calculator_on_whole_number_scores():
 
 
 def test_known_defects_of_the_float_calculator_are_still_there():
-    """Records the two defects of calculate_omega_prime (docs/analysis/09 section 2).
+    """Records the two defects of calculate_omega_prime, the earlier code.
 
     When this test fails, someone has fixed the old function: update this test
     and the notes that describe the defects.

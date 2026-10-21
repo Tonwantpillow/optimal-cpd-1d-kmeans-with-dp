@@ -1,15 +1,15 @@
 """Outer layer: how many grades to use, and which letter each group gets.
 
-Outer rule (docs/analysis/06): a grade may be left unused only when a gap
-supports it, θ <= Θ. Among every allowed partition, for every number of groups
-N = 1..|L|, the one with the highest Ω′ is chosen; ties are resolved by
-docs/analysis/07 section 1.
+Outer rule: a grade may be left unused only when a gap supports it, θ <= Θ.
+Among every allowed partition, for every number of groups N = 1..|L|, the one
+with the highest Ω′ is chosen; ties go to the higher Ω3, then the lower
+withinss, then the lower cut positions.
 
-Too few distinct scores (docs/analysis/07 section 2): an allowed partition
+Too few distinct scores: an allowed partition
 exists exactly when 2n′ + 1 >= |L|, n′ being the number of distinct scores.
 Otherwise nothing is graded. The wording shown to the user belongs to the UI.
 
-Letters (docs/analysis/07 section 3): each unused grade sits at one qualifying
+Letters: each unused grade sits at one qualifying
 gap (a gap not narrower than the widest group). Boundary gaps are used first
 (wider first), then gaps between groups (wider first); equal widths: the lower
 position first.

@@ -8,7 +8,8 @@ the objective with Ω′ of the CPD paper (PeerJ CS 2804, Eq. 2).
     optimal_partition    the partition into k groups with the highest Ω′
     grade                the complete rule: number of grades, partition, letters
 
-The decisions behind the method are recorded in docs/analysis/04 to 09.
+Equal scores are never separated, and a grade may be left unused only when a
+gap supports it.
 """
 
 from ._evaluate import PartitionEvaluation, evaluate_partition

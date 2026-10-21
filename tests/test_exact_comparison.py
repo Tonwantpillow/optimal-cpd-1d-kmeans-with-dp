@@ -1,8 +1,8 @@
-"""(Ω′, Ω3) compared exactly instead of after rounding (docs/analysis/18).
+"""(Ω′, Ω3) compared exactly instead of after rounding.
 
 Three things are checked:
-  * the input of docs/analysis/17 section 2, where rounding to a fixed number
-    of decimals hid the partition the rule asks for;
+  * an input where rounding to a fixed number of decimals hid the partition
+    the rule asks for;
   * values that are mathematically equal tie, whichever number of groups they
     came from (the symptom rounding was introduced to treat);
   * the package against the independent reference on thousands of random
@@ -31,11 +31,11 @@ def _restore_scale():
 
 
 # --------------------------------------------------------------------------
-# docs/analysis/17 section 2
+# the input that rounding got wrong
 # --------------------------------------------------------------------------
 
 def _counterexample_scores():
-    """The input of docs/analysis/17 section 2: four decimals, equal scores in blocks."""
+    """Four decimals, equal scores in blocks: rounding hid the right answer here."""
     return [96.0, 50.0] + [4.0002] * 10 + [4.0001] * 10 + [4.0, 3.9999]
 
 
@@ -76,7 +76,7 @@ def test_exact_terms_are_equal_across_numbers_of_groups():
     Ω1 = 1 and Ω2 = 1 for both, and the widths are a permutation of each
     other, so the variance - and therefore Ω′ - is the same number reached by
     two different routes. Rounded floats disagreed on pairs like this by about
-    1e-16 (docs/analysis/08 section 2.5).
+    1e-16.
     """
     scale = 100
     # (n_groups, sum_widths, sum_sq_widths): widths (10, 20, 30) and (30, 20, 10)

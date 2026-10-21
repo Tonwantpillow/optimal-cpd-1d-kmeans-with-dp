@@ -1,4 +1,4 @@
-"""Comparison methods of docs/analysis/12 section 4 (omega_ckmeans.baselines)."""
+"""The re-written comparison methods (omega_ckmeans.baselines)."""
 
 import random
 import time
@@ -9,7 +9,7 @@ import exhaustive
 from conftest import GRADES8, TABLE3, cuts_from_labels, load_paper_data, load_real_data
 from omega_ckmeans import baselines, grade
 
-# docs/analysis/12 table 2: the partition at the number of groups the paper prints.
+# The partition at the number of groups the paper prints.
 # True: identical to the printed partition.
 SAME_N_AS_PRINTED = {
     ("EMP1", "WGF-CPD"): (True, (1,)),
@@ -26,7 +26,7 @@ SAME_N_AS_PRINTED = {
     ("STD2", "PAM-CPD"): (True, (15, 23, 30)),
 }
 
-# docs/analysis/12 table 3: for each method (N, Ω′, groups tried in each round),
+# For each method (N, Ω′, groups tried in each round),
 # then what M-CPD takes, then the main method (N, Ω′).
 LOOP_RESULTS = {
     "EMP1": ({"WGF-CPD": (2, 0.4130, [3, 2]), "K-CPD": (2, 0.8155, [3, 2]),

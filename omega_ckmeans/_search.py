@@ -1,6 +1,6 @@
 """Inner layer: the partition into exactly k groups with the highest Ω′.
 
-Method (docs/analysis/05 section 2), following Ckmeans.1d.dp: build the
+Method, following Ckmeans.1d.dp: build the
 partition group by group over the distinct scores, from the top score down.
 withinss adds up group by group; Ω′ does not, but for a fixed number of groups
 it depends on four quantities only:
@@ -22,13 +22,13 @@ improves as Sp2 shrinks, so keeping the minimum loses no better partition.
 
 Equal scores are never separated: the search works on distinct scores.
 
-Ties (docs/analysis/07 section 1), in order: higher Ω′, higher Ω3, lower
+Ties, in order: higher Ω′, higher Ω3, lower
 withinss, lower cut positions (at the first cut that differs, from the top
 grade down, the cut at the lower score wins). The partitions that tie on
 (Ω′, Ω3) are never listed: the choice among them, and their number, are
 computed on the graph of the states that reach the best value.
 
-(Ω′, Ω3) is compared exactly, never as rounded floats (docs/analysis/18):
+(Ω′, Ω3) is compared exactly, never as rounded floats:
 values that are mathematically equal always compare equal, whichever number of
 groups they came from.
 """
@@ -302,7 +302,8 @@ def optimal_partition(scores, k, num_labels, U, L, require_theta_le_Theta=False,
     """The partition into exactly k groups with the highest Ω′.
 
     Comparable to Ckmeans.1d.dp, which also takes k. Equal scores always stay
-    in one group. Ties are resolved by docs/analysis/07 section 1.
+    in one group. Ties go to the higher Ω3, then the lower withinss, then the
+    lower cut positions.
 
     require_theta_le_Theta : only allow partitions with θ <= Θ (the outer rule)
 

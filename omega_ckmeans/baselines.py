@@ -2,7 +2,7 @@
 
 These are stand-ins for the methods of the CPD paper (PeerJ CS 2804), not the
 paper's tool. They use the same integer grid and the same Ω′ as the main
-method, and nothing in them is random (docs/analysis/12 section 4):
+method, and nothing in them is random:
 
     WGF-CPD  cut at the widest gaps; when more gaps are as wide as the
              narrowest chosen one than are needed, the choice with the most
@@ -17,7 +17,7 @@ latest round; the round with the highest Ω′ is returned.
 
 Equal scores always stay in one group. When costs are equal the lower cut
 positions win, as in the main method. Ω′ is compared exactly, as in the main
-method (docs/analysis/18).
+method.
 
 This module is deliberately not exported from `omega_ckmeans`: import it as
 `omega_ckmeans.baselines`.

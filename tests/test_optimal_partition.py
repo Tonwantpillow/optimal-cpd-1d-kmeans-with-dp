@@ -1,4 +1,4 @@
-"""Step 2 of docs/analysis/09: optimal_partition (inner layer and tie rule)."""
+"""optimal_partition: the inner layer and the tie rule."""
 
 import random
 

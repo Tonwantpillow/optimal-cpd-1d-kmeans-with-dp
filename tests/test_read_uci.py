@@ -1,4 +1,4 @@
-"""The UCI reader of experiments/read_uci.py against docs/analysis/15 sections 3.1 and 3.4.
+"""The UCI reader of experiments/read_uci.py.
 
 The expected numbers are written out here rather than read from the data, so a
 change in the reader that alters which students end up in a class fails.
@@ -14,13 +14,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(__file__)), "exp
 import read_uci
 from read_uci import load_class, load_classes
 
-# docs/analysis/15 section 3.1, confirmed against the files on 2026-10-05.
+# Confirmed against the files on 2026-10-05.
 NAMES = ["mat-GP", "mat-MS", "por-GP", "por-MS"]
 STUDENTS = {"mat-GP": 349, "mat-MS": 46, "por-GP": 423, "por-MS": 226}
 G3_ZEROS = {"mat-GP": 34, "mat-MS": 4, "por-GP": 1, "por-MS": 14}
-# Section 3.4, the supplementary table with the zeros dropped.
+# The supplementary table with the zeros dropped.
 WITHOUT_ZEROS = {"mat-GP": 315, "mat-MS": 42, "por-GP": 422, "por-MS": 212}
-# Distinct G3 values, section 3.1.
+# Distinct G3 values.
 DISTINCT_G3 = {"mat-GP": 18, "mat-MS": 14, "por-GP": 17, "por-MS": 15}
 
 

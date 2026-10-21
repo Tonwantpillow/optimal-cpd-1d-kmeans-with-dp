@@ -1,4 +1,4 @@
-"""Step 3 of docs/analysis/09: grade (outer layer, too few scores, grade letters)."""
+"""grade: the outer layer, too few scores, and the grade letters."""
 
 import random
 
@@ -11,7 +11,7 @@ from omega_ckmeans import grade, place_labels
 
 EVEN_21 = list(range(0, 101, 5))
 
-# docs/analysis/07 section 4: Ω′, then (grade, highest score, lowest score, people), then unused grades.
+# Ω′, then (grade, highest score, lowest score, people), then unused grades.
 MAIN_RESULTS = {
     "EMP1": (0.9659, [("B", 3.00, 1.92, 70), ("C", 1.82, 0.79, 30)], ["A"]),
     "EMP2": (0.4755, [("1", 24, 21, 7), ("2", 20, 17, 21), ("3", 15, 11, 32)], ["4"]),
@@ -82,7 +82,7 @@ def test_main_datasets(name):
 
 
 def test_letters_match_the_paper_and_the_manual_grading():
-    """Same procedure as docs/analysis/proto/verify_full_rule.py."""
+    """The complete rule against the grades worked out by hand."""
     ok = total = 0
     for d in load_paper_data().values():
         for printed in d["printed"].values():

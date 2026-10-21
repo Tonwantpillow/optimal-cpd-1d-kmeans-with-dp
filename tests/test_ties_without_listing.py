@@ -1,4 +1,4 @@
-"""Step 4 of docs/analysis/09: choosing among tied partitions without listing them."""
+"""Choosing among tied partitions without listing them."""
 
 import os
 import re

@@ -1,6 +1,5 @@
 """The Open University reader of experiments/read_open_university.py.
 
-Checked against docs/analysis/15 section 3.2 and the exploration table of E1.
 The expected numbers are written out here rather than read from the data, so a
 change in the rule that moves a student or shifts a score fails.
 """
@@ -132,7 +131,7 @@ def test_unknown_name_and_bad_resolution_are_refused():
 
 
 # --------------------------------------------------------------------------
-# rounding, worked by hand (docs/analysis/15 section 8, step E2)
+# rounding, worked by hand
 # --------------------------------------------------------------------------
 
 @pytest.mark.parametrize("total, decimals, expected", [

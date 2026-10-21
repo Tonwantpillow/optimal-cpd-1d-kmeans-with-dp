@@ -7,7 +7,7 @@ by construction. Only usable on small data.
 Ω′ is compared exactly, like the package but by a separate route: here each
 partition is written out and its (a, v) built from the definition, where
 Ω′ = a / (1 + √v). `cmp_exact` decides between two of them without ever
-taking a square root (docs/analysis/18 section 5).
+taking a square root.
 """
 
 import statistics
@@ -154,7 +154,8 @@ def withinss(xs, cuts):
 
 def ranked(scores, n_groups, num_labels, U, L, require_theta_le_Theta):
     """Every allowed partition into n_groups groups that never separates equal scores,
-    as (key, cuts, Ω′); the key orders them by the tie rule of docs/analysis/07 section 1.
+    as (key, cuts, Ω′); the key orders them by the tie rule: higher Ω′, then higher
+    Ω3, then lower withinss, then lower cut positions.
 
     The first element of the key compares (Ω′, Ω3) exactly, so partitions whose
     Ω′ is mathematically equal always tie, whatever route produced them.

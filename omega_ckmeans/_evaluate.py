@@ -11,7 +11,7 @@ from ._grid import build_grid, check_cuts, check_num_labels
 # Reported values are rounded to this many decimals. Comparisons do NOT use it:
 # they are exact (see `compare_omega` and `ExactKey`). Rounding to a fixed number
 # of decimals only moved the problem to the edge of the rounding and hid
-# partitions the search must see (docs/analysis/18 sections 1 and 2).
+# partitions the search must see.
 COMPARE_DECIMALS = 12
 
 _ZERO = Fraction(0)
@@ -37,7 +37,7 @@ class PartitionEvaluation:
     gaps: tuple             # gap at each cut, top first
     gamma_u: float
     gamma_l: float
-    theta_le_Theta: bool    # the outer rule of docs/analysis/06
+    theta_le_Theta: bool    # the outer rule: theta <= Theta
     decimals: int           # resolution of the integer grid used
     # Ω′ = exact_a / (1 + √exact_v), both exact. Compare partitions through
     # these (`compare_omega`), never through the rounded floats above.
