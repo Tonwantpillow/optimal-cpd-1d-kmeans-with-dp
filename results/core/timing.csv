@@ -1,66 +1,66 @@
 table,item,quantity,value
-1,EMP1,seconds to try every partition,0.140
-1,EMP2,seconds to try every partition,0.008
-1,STD2,seconds to try every partition,0.388
-1,table3,seconds to try every partition,0.240
-1,EMP1 EMP2 STD2 table3,"partitions tried per second, one process",29955
-5,EMP1,"seconds, main method (fastest of 3)",0.076
-5,EMP1,"seconds, M-CPD re-written (fastest of 3)",0.037
+1,EMP1,seconds to try every partition,0.282
+1,EMP2,seconds to try every partition,0.010
+1,STD2,seconds to try every partition,0.393
+1,table3,seconds to try every partition,0.669
+1,EMP1 EMP2 STD2 table3,"partitions tried per second, one process",17145
+5,EMP1,"seconds, main method (fastest of 3)",0.077
+5,EMP1,"seconds, M-CPD re-written (fastest of 3)",0.040
 5,EMP1,main method within 5 seconds,yes
 5,EMP1,"estimated seconds to try every partition, one process",0.1
 5,EMP2,"seconds, main method (fastest of 3)",0.004
 5,EMP2,"seconds, M-CPD re-written (fastest of 3)",0.002
 5,EMP2,main method within 5 seconds,yes
 5,EMP2,"estimated seconds to try every partition, one process",0.0
-5,STD1,"seconds, main method (fastest of 3)",0.291
-5,STD1,"seconds, M-CPD re-written (fastest of 3)",0.060
+5,STD1,"seconds, main method (fastest of 3)",0.285
+5,STD1,"seconds, M-CPD re-written (fastest of 3)",0.065
 5,STD1,main method within 5 seconds,yes
-5,STD1,"estimated seconds to try every partition, one process",929.4
-5,STD2,"seconds, main method (fastest of 3)",0.032
-5,STD2,"seconds, M-CPD re-written (fastest of 3)",0.009
+5,STD1,"estimated seconds to try every partition, one process",1623.8
+5,STD2,"seconds, main method (fastest of 3)",0.035
+5,STD2,"seconds, M-CPD re-written (fastest of 3)",0.010
 5,STD2,main method within 5 seconds,yes
-5,STD2,"estimated seconds to try every partition, one process",0.4
-5,real,"seconds, main method (fastest of 3)",3.465
-5,real,"seconds, M-CPD re-written (fastest of 3)",0.449
+5,STD2,"estimated seconds to try every partition, one process",0.8
+5,real,"seconds, main method (fastest of 3)",3.452
+5,real,"seconds, M-CPD re-written (fastest of 3)",0.466
 5,real,main method within 30 seconds,yes
-5,real,"estimated seconds to try every partition, one process",1876134.9
-5,real,"estimated days to try every partition, one process",21.7
-5,table3,"seconds, main method (fastest of 3)",0.041
-5,table3,"seconds, M-CPD re-written (fastest of 3)",0.018
+5,real,"estimated seconds to try every partition, one process",3277983.8
+5,real,"estimated days to try every partition, one process",37.9
+5,table3,"seconds, main method (fastest of 3)",0.021
+5,table3,"seconds, M-CPD re-written (fastest of 3)",0.010
 5,table3,main method within 5 seconds,yes
-5,table3,"estimated seconds to try every partition, one process",0.3
-6,"50 students, 0 decimals, 5 labels",seconds for seeds 1 2 3,0.071 0.058 0.055
-6,"50 students, 0 decimals, 5 labels",median seconds,0.058
-6,"50 students, 0 decimals, 8 labels",seconds for seeds 1 2 3,0.135 0.197 0.161
-6,"50 students, 0 decimals, 8 labels",median seconds,0.161
-6,"100 students, 0 decimals, 5 labels",seconds for seeds 1 2 3,0.069 0.075 0.115
-6,"100 students, 0 decimals, 5 labels",median seconds,0.075
-6,"100 students, 0 decimals, 8 labels",seconds for seeds 1 2 3,0.206 0.224 0.270
+5,table3,"estimated seconds to try every partition, one process",0.4
+6,"50 students, 0 decimals, 5 labels",seconds for seeds 1 2 3,0.043 0.051 0.052
+6,"50 students, 0 decimals, 5 labels",median seconds,0.051
+6,"50 students, 0 decimals, 8 labels",seconds for seeds 1 2 3,0.153 0.200 0.159
+6,"50 students, 0 decimals, 8 labels",median seconds,0.159
+6,"100 students, 0 decimals, 5 labels",seconds for seeds 1 2 3,0.066 0.072 0.085
+6,"100 students, 0 decimals, 5 labels",median seconds,0.072
+6,"100 students, 0 decimals, 8 labels",seconds for seeds 1 2 3,0.205 0.224 0.265
 6,"100 students, 0 decimals, 8 labels",median seconds,0.224
-6,"200 students, 0 decimals, 5 labels",seconds for seeds 1 2 3,0.115 0.113 0.114
-6,"200 students, 0 decimals, 5 labels",median seconds,0.114
-6,"200 students, 0 decimals, 8 labels",seconds for seeds 1 2 3,0.273 0.295 0.336
-6,"200 students, 0 decimals, 8 labels",median seconds,0.295
-6,"400 students, 0 decimals, 5 labels",seconds for seeds 1 2 3,0.127 0.124 0.116
-6,"400 students, 0 decimals, 5 labels",median seconds,0.124
-6,"400 students, 0 decimals, 8 labels",seconds for seeds 1 2 3,0.308 0.337 0.354
-6,"400 students, 0 decimals, 8 labels",median seconds,0.337
-6,"50 students, 1 decimals, 5 labels",seconds for seeds 1 2 3,0.115 0.201 0.137
-6,"50 students, 1 decimals, 5 labels",median seconds,0.137
-6,"50 students, 1 decimals, 8 labels",seconds for seeds 1 2 3,0.413 0.888 0.419
-6,"50 students, 1 decimals, 8 labels",median seconds,0.419
-6,"100 students, 1 decimals, 5 labels",seconds for seeds 1 2 3,0.350 0.434 0.446
-6,"100 students, 1 decimals, 5 labels",median seconds,0.434
-6,"100 students, 1 decimals, 8 labels",seconds for seeds 1 2 3,1.485 1.491 1.561
-6,"100 students, 1 decimals, 8 labels",median seconds,1.491
-6,"200 students, 1 decimals, 5 labels",seconds for seeds 1 2 3,1.114 1.028 1.268
-6,"200 students, 1 decimals, 5 labels",median seconds,1.114
-6,"200 students, 1 decimals, 8 labels",seconds for seeds 1 2 3,3.127 3.408 4.201
-6,"200 students, 1 decimals, 8 labels",median seconds,3.408
-6,"400 students, 1 decimals, 5 labels",seconds for seeds 1 2 3,2.677 2.423 3.032
-6,"400 students, 1 decimals, 5 labels",median seconds,2.677
-6,"400 students, 1 decimals, 8 labels",seconds for seeds 1 2 3,8.241 7.909 10.049
-6,"400 students, 1 decimals, 8 labels",median seconds,8.241
+6,"200 students, 0 decimals, 5 labels",seconds for seeds 1 2 3,0.098 0.093 0.113
+6,"200 students, 0 decimals, 5 labels",median seconds,0.098
+6,"200 students, 0 decimals, 8 labels",seconds for seeds 1 2 3,0.285 0.312 0.339
+6,"200 students, 0 decimals, 8 labels",median seconds,0.312
+6,"400 students, 0 decimals, 5 labels",seconds for seeds 1 2 3,0.120 0.112 0.121
+6,"400 students, 0 decimals, 5 labels",median seconds,0.120
+6,"400 students, 0 decimals, 8 labels",seconds for seeds 1 2 3,0.323 0.336 0.364
+6,"400 students, 0 decimals, 8 labels",median seconds,0.336
+6,"50 students, 1 decimals, 5 labels",seconds for seeds 1 2 3,0.115 0.206 0.148
+6,"50 students, 1 decimals, 5 labels",median seconds,0.148
+6,"50 students, 1 decimals, 8 labels",seconds for seeds 1 2 3,0.398 0.885 0.424
+6,"50 students, 1 decimals, 8 labels",median seconds,0.424
+6,"100 students, 1 decimals, 5 labels",seconds for seeds 1 2 3,0.388 0.426 0.446
+6,"100 students, 1 decimals, 5 labels",median seconds,0.426
+6,"100 students, 1 decimals, 8 labels",seconds for seeds 1 2 3,1.498 1.473 1.577
+6,"100 students, 1 decimals, 8 labels",median seconds,1.498
+6,"200 students, 1 decimals, 5 labels",seconds for seeds 1 2 3,1.240 0.951 1.326
+6,"200 students, 1 decimals, 5 labels",median seconds,1.240
+6,"200 students, 1 decimals, 8 labels",seconds for seeds 1 2 3,3.143 3.434 4.376
+6,"200 students, 1 decimals, 8 labels",median seconds,3.434
+6,"400 students, 1 decimals, 5 labels",seconds for seeds 1 2 3,2.652 2.436 2.969
+6,"400 students, 1 decimals, 5 labels",median seconds,2.652
+6,"400 students, 1 decimals, 8 labels",seconds for seeds 1 2 3,7.927 7.682 9.811
+6,"400 students, 1 decimals, 8 labels",median seconds,7.927
 6,"400 students, 1 decimals, 8 labels",median within 60 seconds,yes
-7,810 datasets,"seconds, both methods",297.3
-all,whole run,seconds,463.6
+7,810 datasets,"seconds, both methods",394.3
+all,whole run,seconds (including STD1),919.2

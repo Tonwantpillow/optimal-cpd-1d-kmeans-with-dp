@@ -1,4 +1,4 @@
 table,item,quantity,value
-1,STD1,seconds to try every partition,522.4
+1,STD1,seconds to try every partition,357.2
 1,STD1,processes,4
-1,STD1,"partitions tried per second, all processes",53293
+1,STD1,"partitions tried per second, all processes",77945
