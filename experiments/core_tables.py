@@ -131,10 +131,23 @@ def _init_job(scores, num_labels, U, L):
                 allowed=[c for c in range(1, len(xs)) if xs[c - 1] != xs[c]])
 
 
+# A partition whose Ω′ in floating point is this far below the best seen cannot
+# be the answer: the error of that arithmetic is about 1e-15 of the value. Only
+# the partitions that survive this filter are compared exactly, which keeps the
+# search quick while the decision itself stays exact.
+NEAR = 1e-9
+# How far apart two partitions can be in floating point and still be decided
+# exactly. Counted only to show the filter is not deciding anything by itself.
+CLOSE = 1e-12
+
+
 def _try_chunk(task):
     """Every partition into n_groups groups whose first cut is allowed[first]
-    (first is None: the single group). Returns (best, number tied with it, number tried);
-    best is (key, cuts, Ω′) with the key of tests/exhaustive.py."""
+    (first is None: the single group).
+
+    Returns (best, number tied with it, number tried, number close to the best);
+    best is (key, cuts, Ω′) with the exact key of tests/exhaustive.py, which is
+    built without any of the package's own comparisons."""
     n_groups, first = task
     xs, allowed = _job["xs"], _job["allowed"]
     num_labels, upper, lower = _job["num_labels"], _job["upper"], _job["lower"]
@@ -144,22 +157,32 @@ def _try_chunk(task):
         head = allowed[first]
         todo = ((head, *rest) for rest in combinations(allowed[first + 1:], n_groups - 2))
     best, tied, tried = None, 0, 0
+    best_float = None
+    survivors = []                  # Ω′ in floating point of everything compared exactly
     for cuts in todo:
         tried += 1
         o1, o2, o3, theta, Theta = exhaustive.omega(xs, cuts, num_labels, upper, lower)
         if theta > Theta:                           # the outer rule
             continue
-        top = (round(o1 * o2 * o3, 12), round(o3, 12))
-        if best is not None and top < best[0][0]:
-            continue
-        key = (top, -exhaustive.withinss(xs, cuts), cuts)
-        if best is None or top > best[0][0]:
-            best, tied = (key, cuts, o1 * o2 * o3), 1
-        else:
+        value = o1 * o2 * o3
+        if best_float is not None and value < best_float - NEAR:
+            continue                                # too far below to matter
+        survivors.append(value)
+        order = exhaustive.ExactOrder(*exhaustive.exact_omega(xs, cuts, num_labels,
+                                                              upper, lower))
+        key = (order, -exhaustive.withinss(xs, cuts), cuts)
+        if best is None or order > best[0][0]:
+            best, tied = (key, cuts, value), 1
+            best_float = value if best_float is None else max(best_float, value)
+        elif order == best[0][0]:
             tied += 1
             if key > best[0]:
-                best = (key, cuts, o1 * o2 * o3)
-    return best, tied, tried
+                best = (key, cuts, value)
+    # Partitions the filter kept but that the exact comparison then had to
+    # separate: the distance is measured from this chunk's own best.
+    close = 0 if best is None else sum(
+        1 for v in survivors if CLOSE < abs(best[2] - v) <= NEAR)
+    return best, tied, tried, close
 
 
 def try_every_partition(scores, num_labels, U, L, processes=1):
@@ -180,11 +203,14 @@ def try_every_partition(scores, num_labels, U, L, processes=1):
     else:
         pool = None
         results = map(_try_chunk, tasks)
-    best, tied, tried = None, 0, 0
-    for chunk_best, chunk_tied, chunk_tried in results:
+    best, tied, tried, close = None, 0, 0, 0
+    for chunk_best, chunk_tied, chunk_tried, chunk_close in results:
         tried += chunk_tried
+        close += chunk_close
         if chunk_best is None:
             continue
+        # The same exact comparison as inside a chunk, so where the work was
+        # split makes no difference to the answer.
         if best is None or chunk_best[0][0] > best[0][0]:
             best, tied = chunk_best, chunk_tied
         elif chunk_best[0][0] == best[0][0]:
@@ -196,7 +222,8 @@ def try_every_partition(scores, num_labels, U, L, processes=1):
         pool.join()
     if best is None:
         return None
-    return dict(N=len(best[1]) + 1, cuts=tuple(best[1]), omega=best[2], n_tied=tied, tried=tried)
+    return dict(N=len(best[1]) + 1, cuts=tuple(best[1]), omega=best[2], n_tied=tied,
+                tried=tried, close=close)
 
 
 def n_partitions(n_distinct, num_labels):
@@ -316,6 +343,10 @@ def table1(D):
                        f6(found["omega"]), found["n_tied"], ours.N, text(ours.cuts),
                        f6(ours.evaluation.omega_prime), ours.n_tied, yes_no(same)])
         TIMES.append(("1", name, "seconds to try every partition", f"{seconds:.3f}"))
+        # Printed, not written to a result file: it says how much work the
+        # floating-point filter left for the exact comparison.
+        say(f"  {name}: {found['tried']:,} partitions, "
+            f"{found['close']} separated by the exact comparison")
         tried_total += found["tried"]
         seconds_total += seconds
     write_csv("table1_exhaustive_datasets.csv",
@@ -350,6 +381,7 @@ def run_std1(D, processes):
                ["1", "STD1", "partitions tried per second, all processes",
                 f"{found['tried'] / seconds:.0f}"]])
     say(f"  STD1: {found['tried']:,} partitions in {seconds:.0f}s, same as grade: {yes_no(same)}")
+    say(f"  STD1: {found['close']} partitions separated by the exact comparison")
 
 
 # --------------------------------------------------------------------------
