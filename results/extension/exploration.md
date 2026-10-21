@@ -1,7 +1,7 @@
 # Exploration of the public datasets
 
 Written by `python experiments/explore_public_data.py`; do not edit by hand.
-No grading is run here. The rules referred to are those of `docs/analysis/15` section 3.
+No grading is run here; the rules below were set before the data was seen.
 
 ## Number of data rows
 

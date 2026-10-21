@@ -7,7 +7,7 @@ byte for byte on a second run.
 
 ## The UCI classes
 
-docs/analysis/15 section 3.4.
+Four classes, each at 5 and at 8 grades.
 
 | table | class | grades | students | distinct scores | ours N | ours omega | ours tied | WGF-CPD N | WGF-CPD omega | WGF-CPD passes | K-CPD N | K-CPD omega | K-CPD passes | PAM-CPD N | PAM-CPD omega | PAM-CPD passes | M-CPD takes | students per grade ours | students per grade M-CPD |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -46,7 +46,7 @@ docs/analysis/15 section 3.4.
 
 ## The Open University classes
 
-docs/analysis/15 section 3.3; scores rounded to one decimal place.
+Nineteen classes, each at 5 and at 8 grades; scores to one decimal place.
 
 | class | grades | decimals | students | distinct scores | ours N | ours omega | ours tied | WGF-CPD N | WGF-CPD omega | WGF-CPD passes | K-CPD N | K-CPD omega | K-CPD passes | PAM-CPD N | PAM-CPD omega | PAM-CPD passes | M-CPD takes | students per grade ours | students per grade M-CPD |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -91,7 +91,7 @@ docs/analysis/15 section 3.3; scores rounded to one decimal place.
 
 ## The Open University classes at whole numbers
 
-docs/analysis/15 section 3.2, the supplementary table: the same classes with the scores rounded half up to whole numbers from the exact total.
+The supplementary table: the same classes with the scores rounded half up to whole numbers from the exact total.
 
 | class | grades | decimals | students | distinct scores | ours N | ours omega | ours tied | WGF-CPD N | WGF-CPD omega | WGF-CPD passes | K-CPD N | K-CPD omega | K-CPD passes | PAM-CPD N | PAM-CPD omega | PAM-CPD passes | M-CPD takes | students per grade ours | students per grade M-CPD |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -136,7 +136,7 @@ docs/analysis/15 section 3.2, the supplementary table: the same classes with the
 
 ## Stability when one score moves
 
-docs/analysis/15 section 4: every student in turn, one step up and one step down.
+Every student in turn, one step up and one step down.
 
 | dataset | grades | step | trials | method | others changed mean | others changed most | trials with none | trials where N changed | trials with grades from the top |
 |---|---|---|---|---|---|---|---|---|---|
@@ -213,7 +213,7 @@ docs/analysis/15 section 4: every student in turn, one step up and one step down
 
 ## Sensitivity to U and L
 
-docs/analysis/15 section 5.
+The declared bounds replaced by the highest and lowest score in the data.
 
 | dataset | grades | highest score | lowest score | method | declared N | declared omega | declared changed | U = highest N | U = highest omega | U = highest changed | L = lowest N | L = lowest omega | L = lowest changed | both N | both omega | both changed |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -248,7 +248,7 @@ docs/analysis/15 section 5.
 
 ## Sensitivity to U and L, the Open University classes
 
-docs/analysis/15 section 5.
+The declared bounds replaced by the highest and lowest score in the data.
 
 | dataset | grades | highest score | lowest score | method | declared N | declared omega | declared changed | U = highest N | U = highest omega | U = highest changed | L = lowest N | L = lowest omega | L = lowest changed | both N | both omega | both changed |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -331,7 +331,7 @@ docs/analysis/15 section 5.
 
 ## Large classes
 
-docs/analysis/15 section 6; times are in timing.csv.
+Generated classes of 500 to 2,000 students; times are in timing.csv.
 
 | students | decimals | distinct scores | N | tied |
 |---|---|---|---|---|
@@ -346,7 +346,7 @@ docs/analysis/15 section 6; times are in timing.csv.
 
 ## Case study: the grades of each method
 
-docs/analysis/15 section 7.
+The 139 real scores against the same method worked by hand.
 
 | grade | ours students | ours highest | ours lowest | WGF-CPD by hand students |
 |---|---|---|---|---|
