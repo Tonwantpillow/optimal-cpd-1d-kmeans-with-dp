@@ -4,8 +4,8 @@ Two public datasets, downloaded from their original sources. Both are CC BY 4.0.
 No file here has been edited: the files are exactly as they came out of the
 archives listed below, and the SHA-256 of each is given so that can be checked.
 
-The rules used to turn them into classes and scores are in
-`docs/analysis/15` section 3; the first look at them is produced by
+The rules used to turn them into classes and scores were set before the data
+was seen; the first look at them is produced by
 `python experiments/explore_public_data.py`.
 
 The download folder `_download/` is not part of the repository
@@ -32,7 +32,7 @@ The archive itself is `_download/uci320.zip` (40,735 bytes, SHA-256
 82ae9d66437b9808df42e8c89d2bb179c46e9cfbcf06f38abc1d20b3b747e177).
 
 Rows: 395 (mathematics) and 649 (Portuguese), as the dataset's own description
-and `docs/analysis/15` section 8.1 state. Scores are whole numbers 0-20.
+states. Scores are whole numbers 0-20.
 
 ## Open University Learning Analytics (OULAD)
 
@@ -40,7 +40,7 @@ and `docs/analysis/15` section 8.1 state. Scores are whole numbers 0-20.
   — the file `anonymisedData.zip` of the authors' figshare record
   `https://doi.org/10.6084/m9.figshare.5081998.v1`, which is the record the
   dataset's own article cites under Data Citations. This is the first source in
-  the order set by `docs/analysis/15` section 8.1; it succeeded on the first
+  the order set before the download began; it succeeded on the first
   attempt, so the other two sources were not used.
 - Downloaded on: 2026-10-20
 - Licence: CC BY 4.0
@@ -64,4 +64,4 @@ which this work does not use and which are not kept:
 | studentAssessment.csv | 5,690,310 | 173,912 | fd5320786328d05af841ee7dd4b5871b9dada3b9fe9d6a3642b2f42635510a6e |
 | studentInfo.csv | 3,461,652 | 32,593 | 7e6f3e474a5eee00639d2a414a6c7e928745823c2d2c2563ca1780145f99b0d6 |
 
-Every row count matches `docs/analysis/15` section 3.3.
+Every row count matches the numbers published with the dataset.

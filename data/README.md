@@ -23,9 +23,8 @@ Transcribed from Tables 4–7 of
 - `meta.json` holds, for each dataset, U, L, the grades available, and the Ω′ the paper reports
   for each method.
 - A few entries of the paper's "gap" column do not agree with the differences of the listed
-  scores; the scores are taken as printed (`docs/analysis/05` section 7).
+  scores; the scores are taken as printed.
 
-A copy of these files is kept in `docs/analysis/proto/paper_data/` for the prototype scripts.
 
 ## `wgp_manual.csv` — real class scores
 
@@ -33,8 +32,7 @@ A copy of these files is kept in `docs/analysis/proto/paper_data/` for the proto
   A, B+, B, C+, C, D+, D, F.
 - `grade_iter1` and `grade_iter2` are the two rounds of WGF-CPD (Algorithm 1 of the CPD paper)
   carried out by hand in a spreadsheet: round one uses eight grades, round two uses seven and
-  leaves F unused. They are not an instructor's independent judgement
-  (`docs/analysis/12` section 3.1).
+  leaves F unused. They are not an instructor's independent judgement.
 - The CSV export of that spreadsheet is in `file/paper/` (the file whose name ends in `WGP.csv`);
   `file/input/221.xlsx` holds the same 139 scores.
 - Five scores carried float-conversion noise in an earlier version of this file
@@ -47,5 +45,4 @@ A copy of these files is kept in `docs/analysis/proto/paper_data/` for the proto
 
 Ten small synthetic score lists (uniform, bimodal, high outlier, low outlier, skewed, normal,
 narrow, small n, five groups, gaps) with a single `score` column. They were in the repository
-before the `omega_ckmeans` package; `test_cpd_cases.py` writes them, and the analysis in
-`docs/analysis/04` uses them.
+before the `omega_ckmeans` package, and `test_cpd_cases.py` writes them.
