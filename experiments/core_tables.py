@@ -41,9 +41,7 @@ from multiprocessing import Pool
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tests"))
-# The 810 generated datasets of table 7 come from the generator the package was
-# checked with; it is the only thing taken from the prototype folder.
-sys.path.insert(0, os.path.join(ROOT, "docs", "analysis", "proto"))
+sys.path.insert(0, os.path.join(ROOT, "experiments"))
 
 import numpy                                            # noqa: E402
 
@@ -567,7 +565,7 @@ class Tally:
 
 
 def table7():
-    from audit_tie_and_letters import suite
+    from generated_suite import suite
 
     say("table 7: 810 generated datasets")
     by_suite, by_kind, by_labels, total = {}, {}, {}, Tally()
