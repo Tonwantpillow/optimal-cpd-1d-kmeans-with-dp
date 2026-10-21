@@ -4,8 +4,9 @@ Two public datasets, downloaded from their original sources. Both are CC BY 4.0.
 No file here has been edited: the files are exactly as they came out of the
 archives listed below, and the SHA-256 of each is given so that can be checked.
 
-The rules used to turn them into classes and scores were set before the data
-was seen; the first look at them is produced by
+The rules used to turn them into classes and scores are written out in the
+docstrings of `experiments/read_uci.py` and
+`experiments/read_open_university.py`; the first look at them is produced by
 `python experiments/explore_public_data.py`.
 
 The download folder `_download/` is not part of the repository
@@ -39,9 +40,11 @@ states. Scores are whole numbers 0-20.
 - Downloaded from: `https://ndownloader.figshare.com/files/8606371`
   — the file `anonymisedData.zip` of the authors' figshare record
   `https://doi.org/10.6084/m9.figshare.5081998.v1`, which is the record the
-  dataset's own article cites under Data Citations. This is the first source in
-  the order set before the download began; it succeeded on the first
-  attempt, so the other two sources were not used.
+  dataset's own article cites under Data Citations. Three sources were to be
+  tried in this order: this figshare record, then
+  `https://analyse.kmi.open.ac.uk/open-dataset` and `.../open_dataset`, then
+  the copy at UCI id 349. The first succeeded on the first attempt, so the
+  other two were not used.
 - Downloaded on: 2026-10-20
 - Licence: CC BY 4.0
 - Citation: Kuzilek, J., Hlosta, M., & Zdrahal, Z. (2017). Open University
