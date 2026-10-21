@@ -50,6 +50,7 @@ import numpy                                            # noqa: E402
 import exhaustive                                       # noqa: E402
 import omega_ckmeans                                    # noqa: E402
 from omega_ckmeans import baselines                     # noqa: E402
+from omega_ckmeans._evaluate import compare_omega       # noqa: E402
 
 OUT = os.path.join(ROOT, "results", "core")
 GRADES8 = ["A", "B+", "B", "C+", "C", "D+", "D", "F"]
@@ -511,13 +512,17 @@ class Tally:
             self.cannot_grade += 1
             return
         self.most_tied = max(self.most_tied, ours.n_tied)
-        a, b = round(ours.evaluation.omega_prime, 12), round(result.omega_prime, 12)
-        self.higher += a > b
-        self.equal += a == b
-        self.lower += a < b
-        self.lower_and_passes += a < b and result.theta_le_Theta
-        if a > 0:
-            self.shares.append(b / a)
+        mine, theirs = ours.evaluation, result
+        # Exactly, as the package itself compares: values that are equal as
+        # numbers count as equal however they were reached.
+        sign = compare_omega(mine.exact_a, mine.exact_v, theirs.exact_a, theirs.exact_v)
+        self.higher += sign > 0
+        self.equal += sign == 0
+        self.lower += sign < 0
+        self.lower_and_passes += sign < 0 and result.theta_le_Theta
+        # The share is a reported number, not a comparison, so it stays a float.
+        if mine.omega_prime > 0:
+            self.shares.append(theirs.omega_prime / mine.omega_prime)
 
     def row(self, label):
         shares = sorted(self.shares)
