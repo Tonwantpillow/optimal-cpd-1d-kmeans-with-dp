@@ -42,8 +42,8 @@ from functools import reduce
 
 import numpy as np
 
-from ._evaluate import (ExactKey, PartitionEvaluation, evaluate_on_grid,
-                        exact_key, gap_extremes)
+from ._evaluate import (ExactKey, PartitionEvaluation, compare_ratio,
+                        evaluate_on_grid, exact_key, gap_extremes)
 from ._grid import build_grid, check_num_labels
 
 _UNREACHED = np.iinfo(np.int64).max // 4
@@ -81,6 +81,10 @@ class TieSummary:
 class BestForK:
     key: ExactKey               # (Ω′, Ω3) ordered exactly; key[0], key[1] are floats
     ties: TieSummary
+    # Final states (low, high, s, c) whose Ω′ equals the best Ω′ for this k,
+    # whatever their Ω3: enough to list every such partition later by
+    # refilling only these ranges (`iter_partitions`).
+    omega_states: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -243,7 +247,7 @@ def best_for_k(problem, k, num_labels, require_theta_le_Theta):
     or `require_theta_le_Theta` rules every partition out.
     """
     grid = problem.grid
-    u, n, g = problem.u, problem.n, problem.g
+    n, g = problem.n, problem.g
     if k > n:
         return None
     span, gu, gl, scale = grid.span, grid.gamma_u, grid.gamma_l, grid.scale
@@ -260,25 +264,16 @@ def best_for_k(problem, k, num_labels, require_theta_le_Theta):
     if k * span * span >= _UNREACHED:
         raise ValueError("the score range is too wide for this grid resolution")
 
-    q = reduce(math.gcd, g)                         # compress the Sd axis
-    gq = [x // q for x in g]
-    n_sd = sum(sorted(gq, reverse=True)[:k - 1])    # largest possible Sd, in units of q
+    q, gq, n_sd = _sd_axis(problem, k)
     # The widest group cannot be narrower than this.
     widest_lower_bound = math.ceil((span - n_sd * q) / k)
 
     thresholds = sorted(set(g) | {gu, gl})
-    best_key, ties = None, None
+    best_key, ties, omega_states = None, None, []
     for low, high in zip([-1] + thresholds, thresholds + [None]):
         if (high is not None and high < widest_lower_bound) or low >= span:
             continue
-        if high is None:                            # W above every gap: nothing qualifies
-            big, boundary, max_width = [0] * len(g), 0, span
-        else:
-            big = [int(x >= high) for x in g]
-            boundary, max_width = int(gu >= high) + int(gl >= high), high
-        n_c = min(k - 1, sum(big))
-        rng = _Range(low=low, max_width=max_width, gq=gq, big=big, layers=[])
-        _fill_layers(u, k, n_sd, n_c, rng)
+        rng, boundary = _filled_range(problem, k, gq, n_sd, low, high)
 
         final = rng.layers[k][n][:, :, 1]
         for s, c in zip(*(axis.tolist() for axis in np.nonzero(final < _UNREACHED))):
@@ -289,12 +284,101 @@ def best_for_k(problem, k, num_labels, require_theta_le_Theta):
             key = exact_key(k, num_labels, span - s * q, sp2, s * q, Theta,
                             d_min, d_max, scale)
             if best_key is None or key > best_key:
+                if best_key is None or compare_ratio(key.a, key.v, best_key.a, best_key.v) > 0:
+                    omega_states = []           # a strictly higher Ω′, not only Ω3
                 best_key, ties = key, None
             if key == best_key:
                 ties = _summarise_tied(problem, rng, k, s, c).merge(ties)
+            if compare_ratio(key.a, key.v, best_key.a, best_key.v) == 0:
+                omega_states.append((low, high, s, c))
     if best_key is None:
         return None
-    return BestForK(best_key, ties)
+    return BestForK(best_key, ties, tuple(omega_states))
+
+
+def _sd_axis(problem, k):
+    """Common divisor of the gaps, the gaps in its units, and the largest Sd."""
+    q = reduce(math.gcd, problem.g)                 # compress the Sd axis
+    gq = [x // q for x in problem.g]
+    n_sd = sum(sorted(gq, reverse=True)[:k - 1])    # largest possible Sd, in units of q
+    return q, gq, n_sd
+
+
+def _filled_range(problem, k, gq, n_sd, low, high):
+    """The range (low, high] of the widest width with its tables filled, and the
+    number of boundary gaps that qualify in it."""
+    grid, g = problem.grid, problem.g
+    if high is None:                                # W above every gap: nothing qualifies
+        big, boundary, max_width = [0] * len(g), 0, grid.span
+    else:
+        big = [int(x >= high) for x in g]
+        boundary = int(grid.gamma_u >= high) + int(grid.gamma_l >= high)
+        max_width = high
+    n_c = min(k - 1, sum(big))
+    rng = _Range(low=low, max_width=max_width, gq=gq, big=big, layers=[])
+    _fill_layers(problem.u, k, n_sd, n_c, rng)
+    return rng, boundary
+
+
+def _iter_paths(problem, rng, k, s, c):
+    """Cuts of the partitions that end in the final state (s, c) with the smallest
+    Sp2, one at a time.
+
+    The same paths `_summarise_tied` counts. In a state (ρ, D, c) Ω1 and Ω2 are
+    fixed, so a partition with a larger Sp2 there has a strictly lower Ω′
+    (unless Ω′ = 0): these paths are every partition of the state that reaches
+    its best Ω′.
+    """
+    u, starts, layers = problem.u, problem.starts, rng.layers
+    low, max_width, gq, big = rng.low, rng.max_width, rng.gq, rng.big
+
+    def walk(m, b, s, c, f, suffix):
+        if m == 1:
+            yield suffix
+            return
+        value = int(layers[m][b, s, c, f])
+        prev = layers[m - 1]
+        for a in range(b - 1, m - 2, -1):           # the last group is distinct scores a..b-1
+            w = u[a] - u[b - 1]
+            if w > max_width:
+                break
+            ps, pc = s - gq[a - 1], c - big[a - 1]
+            if ps < 0 or pc < 0:
+                continue
+            flags = ((0, 1) if f == 1 else ()) if w > low else (f,)
+            for pf in flags:
+                if int(prev[a, ps, pc, pf]) + w * w == value:
+                    yield from walk(m - 1, a, ps, pc, pf, (starts[a],) + suffix)
+
+    yield from walk(k, problem.n, s, c, 1, ())
+
+
+def _omega_ranges(problem, k, omega_states):
+    """(filled range, s, c) for each state, filling each range once."""
+    _, gq, n_sd = _sd_axis(problem, k)
+    filled = {}
+    for low, high, s, c in omega_states:
+        if (low, high) not in filled:
+            filled[(low, high)] = _filled_range(problem, k, gq, n_sd, low, high)[0]
+        yield filled[(low, high)], s, c
+
+
+def count_partitions(problem, k, omega_states):
+    """How many partitions into k groups end in one of `omega_states`."""
+    if k == 1:
+        return 1
+    return sum(_summarise_tied(problem, rng, k, s, c).n_tied
+               for rng, s, c in _omega_ranges(problem, k, omega_states))
+
+
+def iter_partitions(problem, k, omega_states):
+    """Cuts of every partition into k groups that ends in one of `omega_states`,
+    lazily. Only the ranges named there are filled again, not the whole search."""
+    if k == 1:
+        yield ()
+        return
+    for rng, s, c in _omega_ranges(problem, k, omega_states):
+        yield from _iter_paths(problem, rng, k, s, c)
 
 
 def optimal_partition(scores, k, num_labels, U, L, require_theta_le_Theta=False,

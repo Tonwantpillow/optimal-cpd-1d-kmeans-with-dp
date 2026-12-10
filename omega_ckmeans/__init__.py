@@ -13,8 +13,9 @@ gap supports it.
 """
 
 from ._evaluate import PartitionEvaluation, evaluate_partition
-from ._grading import GradeResult, grade, place_labels
+from ._grading import GradeResult, TiedGrading, TiedGradings, grade, place_labels
 from ._search import OptimalPartition, optimal_partition
 
-__all__ = ["GradeResult", "OptimalPartition", "PartitionEvaluation",
-           "evaluate_partition", "grade", "optimal_partition", "place_labels"]
+__all__ = ["GradeResult", "OptimalPartition", "PartitionEvaluation", "TiedGrading",
+           "TiedGradings", "evaluate_partition", "grade", "optimal_partition",
+           "place_labels"]
