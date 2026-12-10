@@ -203,6 +203,36 @@
             </div>
           </section>
 
+          <!-- How DP-CPD got there, on this run's scores: steps 1–3 prepare
+               them, step 4 tries every N against θ ≤ Θ, step 5 gives the
+               letters. Plays once when it first comes on screen. -->
+          <section class="steps-viz hidden" id="stepsViz" aria-labelledby="stepsHeading">
+            <header class="steps-head">
+              <div>
+                <p class="steps-overline"></p>
+                <h3 class="steps-title" id="stepsHeading">ขั้นตอนของ DP-CPD</h3>
+              </div>
+              <div class="steps-controls" role="group" aria-label="แสดงถึงขั้นที่">
+                <button type="button" class="steps-chip" data-stage="1" data-state="todo" aria-pressed="false">
+                  <span class="steps-chip-num">1–3</span>เตรียมข้อมูล
+                </button>
+                <button type="button" class="steps-chip" data-stage="2" data-state="todo" aria-pressed="false">
+                  <span class="steps-chip-num">4</span>ลองทุก N
+                </button>
+                <button type="button" class="steps-chip" data-stage="3" data-state="todo" aria-pressed="false">
+                  <span class="steps-chip-num">5</span>ให้ระดับ
+                </button>
+                <button type="button" class="steps-replay">
+                  <svg class="icon" aria-hidden="true"><use href="#i-retry" /></svg>
+                  เล่นใหม่
+                </button>
+              </div>
+            </header>
+            <div class="steps-figure"></div>
+            <!-- Every score as one path, drawn once and reused by each row. -->
+            <svg class="steps-defs" aria-hidden="true" focusable="false"><defs><path id="stepsDots" /></defs></svg>
+          </section>
+
           <!-- Zone B — the evidence. -->
           <div class="tabs-container">
             <div class="tabs">

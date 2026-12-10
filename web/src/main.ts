@@ -1,4 +1,5 @@
 import './style.css'
+import { createStepsFigure, type StepsInfo } from './steps'
 
 type LogLevel = 'info' | 'running' | 'success' | 'warning' | 'formula' | 'complete' | 'error'
 type RunStatus = 'idle' | 'running' | 'complete' | 'error'
@@ -134,6 +135,8 @@ interface CalculationResult {
   cuts: number[]
   removed_rows: number
   elapsed_ms: number
+  /** Each N's partition for the step-by-step figure; absent from an older server. */
+  steps?: StepsInfo
   exhaustive: ExhaustiveInfo
 }
 
@@ -217,6 +220,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const exportXlsxBtn = document.getElementById('exportXlsxBtn') as HTMLButtonElement
   const exportCsvBtn = document.getElementById('exportCsvBtn') as HTMLButtonElement
   const copyBtn = document.getElementById('copyBtn') as HTMLButtonElement
+  const stepsFigure = createStepsFigure(document.getElementById('stepsViz') as HTMLElement)
 
   const logPanel = document.getElementById('executionLogPanel') as HTMLElement
   const logPanelToggle = document.getElementById('logPanelToggle') as HTMLButtonElement
@@ -1073,7 +1077,12 @@ document.addEventListener('DOMContentLoaded', () => {
     allRecordsBody.replaceChildren(recordsFragment)
 
     renderPager(data, view)
+    stepsFigure.setFinal(finalOf(view))
     exportStatus.classList.add('hidden')
+  }
+
+  function finalOf(view: GradingView) {
+    return { N: view.N, rows: view.rows, option: view.option, count: view.count }
   }
 
   function renderResults(data: CalculationResult) {
@@ -1083,6 +1092,17 @@ document.addEventListener('DOMContentLoaded', () => {
     renderNotices(resultNotices, data.warnings ?? [])
     renderVerifyNote(data.exhaustive)
     showGrading(0)
+    stepsFigure.load(
+      data.steps
+        ? {
+            scores: data.labeled_records.map((record) => record.score),
+            labelBudget: data.label_budget,
+            chosenN: data.cluster_count,
+            steps: data.steps,
+          }
+        : null,
+      finalOf(currentView!),
+    )
   }
 
   // --- Export ---------------------------------------------------------------
@@ -1218,6 +1238,7 @@ document.addEventListener('DOMContentLoaded', () => {
     exportStatus.classList.add('hidden')
     latestResult = null
     currentView = null
+    stepsFigure.clear()
     clearExecutionLog()
     setLogPanelOpen(false)
     void runPreflight()

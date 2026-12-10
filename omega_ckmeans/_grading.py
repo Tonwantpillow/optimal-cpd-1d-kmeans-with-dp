@@ -72,7 +72,9 @@ class GradeResult:
     tied: Optional[TiedGradings] = None     # only when asked for (list_ties)
     decided_by: Optional[str] = None        # "unique", "withinss" or "cut_position"
     warnings: tuple = ()            # "few_distinct_scores", "omega_zero"
-    per_n: tuple = ()               # one dict(N, allowed, omega_prime) for each N = 1..|L|
+    # One dict(N, allowed, omega_prime, cuts) for each N = 1..|L|: the best
+    # allowed partition into N groups, both None when there is none.
+    per_n: tuple = ()
 
 
 def _check_labels(labels):
@@ -235,7 +237,8 @@ def grade(scores, labels, U, L, decimals=None, list_ties=False):
 
     per_n = tuple(
         dict(N=n_groups, allowed=n_groups in allowed,
-             omega_prime=allowed[n_groups].key[0] if n_groups in allowed else None)
+             omega_prime=allowed[n_groups].key[0] if n_groups in allowed else None,
+             cuts=allowed[n_groups].ties.cuts if n_groups in allowed else None)
         for n_groups in range(1, num_labels + 1))
 
     return GradeResult(

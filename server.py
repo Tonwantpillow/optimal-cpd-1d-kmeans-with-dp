@@ -22,6 +22,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
+from omega_ckmeans import evaluate_partition, optimal_partition
 from omega_ckmeans import grade as omega_grade
 from optimal_cpd_omega_prime import (
     SearchCancelled,
@@ -38,6 +39,10 @@ VERIFY_TOLERANCE = 1e-9
 # Gradings with the same best Ω′ sent to the page. They are counted in full;
 # past this many only the count is shown.
 MAX_TIED_SHOWN = 500
+# The step-by-step figure draws, for each N that fails θ ≤ Θ, its best
+# partition without the rule. That search costs up to as much again as DP-CPD,
+# only for the picture, so it is skipped past this much DP-CPD time.
+STEPS_UNRULED_BUDGET_MS = 10_000
 
 
 app = FastAPI(title="CPD Calculator API")
@@ -382,6 +387,55 @@ def tied_gradings_payload(
         "complete": complete,
         "gradings": gradings,
     }
+
+
+def step_partitions(
+    values_desc: np.ndarray,
+    rule: Any,
+    num_labels: int,
+    upper_bound: float,
+    lower_bound: float,
+    search_unruled: bool,
+) -> list[dict[str, Any]]:
+    """Each N's partition for the step-by-step figure of the results page.
+
+    An N that passes θ ≤ Θ shows its best allowed partition, the one DP-CPD
+    compared. An N that fails shows its best partition without the rule, the
+    one the rule turns down: N = 1 always (it has one partition), the others
+    only when `search_unruled`. Cuts are positions in `values_desc`, which
+    `grade()` was called with.
+    """
+    values = values_desc.tolist()
+    rows = []
+    for item in rule.per_n:
+        n_groups = int(item["N"])
+        row = {
+            "N": n_groups,
+            "allowed": bool(item["allowed"]),
+            # More groups than distinct scores: no partition at all.
+            "possible": n_groups <= rule.n_distinct,
+            "theta": num_labels - n_groups,
+            "Theta": None,
+            "omega_prime": None,
+            "cuts": None,
+        }
+        evaluation = None
+        if item["allowed"]:
+            evaluation = evaluate_partition(
+                values, item["cuts"], num_labels, upper_bound, lower_bound,
+            )
+        elif row["possible"] and (n_groups == 1 or search_unruled):
+            evaluation = optimal_partition(
+                values, n_groups, num_labels, upper_bound, lower_bound,
+            ).evaluation
+        if evaluation is not None:
+            row.update(
+                Theta=int(evaluation.Theta),
+                omega_prime=round(float(evaluation.omega_prime), 4),
+                cuts=[int(cut) for cut in evaluation.cuts],
+            )
+        rows.append(row)
+    return rows
 
 
 def rule_partition(
@@ -760,6 +814,45 @@ async def calculation_events(
             "formula",
             trace=RULE_TRACE,
         )
+        # The figure of the results page: every N's partition, so each box
+        # it draws can be traced back to a line here.
+        search_unruled = rule_elapsed_ms <= STEPS_UNRULED_BUDGET_MS
+        steps_started = time.perf_counter()
+        step_rows = await asyncio.to_thread(
+            step_partitions,
+            values_desc, rule_result, num_labels, upper_bound, lower_bound, search_unruled,
+        )
+        steps_elapsed_ms = (time.perf_counter() - steps_started) * 1000
+        step_lines = []
+        for row in step_rows:
+            if not row["possible"]:
+                step_lines.append(
+                    f"N = {row['N']}: เกินจำนวนค่าที่ไม่ซ้ำ (n′ = {rule_result.n_distinct})"
+                )
+            elif row["cuts"] is None:
+                step_lines.append(
+                    f"N = {row['N']}: ไม่ผ่าน θ ≤ Θ (ไม่ได้ค้นการแบ่งเมื่อไม่ใช้กติกา "
+                    f"เพราะ DP-CPD ใช้เวลาเกิน {STEPS_UNRULED_BUDGET_MS / 1000:g} s)"
+                )
+            else:
+                relation = "≤" if row["allowed"] else ">"
+                step_lines.append(
+                    f"N = {row['N']}: cuts={tuple(row['cuts'])}, "
+                    f"θ = {row['theta']} {relation} Θ = {row['Theta']}, "
+                    f"Ω′ = {row['omega_prime']:.4f}"
+                    + ("" if row["allowed"] else " (สูงสุดเมื่อไม่ใช้กติกา → ไม่ผ่าน)")
+                )
+        yield log_event(
+            "DP-CPD · การแบ่งของแต่ละ N (ภาพขั้นตอน)",
+            "\n".join([
+                "การแบ่งที่ภาพขั้นตอนในหน้าผลลัพธ์วาด: N ที่ผ่าน θ ≤ Θ ใช้การแบ่งที่ Ω′ สูงสุดในบรรดา"
+                "การแบ่งที่ผ่าน; N ที่ไม่ผ่านใช้การแบ่งที่ Ω′ สูงสุดเมื่อไม่ใช้กติกา (ซึ่งไม่ผ่าน)",
+                *step_lines,
+                f"ใช้เวลา {steps_elapsed_ms:,.1f} ms",
+            ]),
+            "formula",
+            trace=RULE_TRACE,
+        )
         yield log_event(
             "DP-CPD · วางตัวอักษรเกรด",
             "\n".join(placement_lines),
@@ -1005,6 +1098,16 @@ async def calculation_events(
             "cuts": [int(cut) for cut in result.cuts],
             "removed_rows": int(removed_count),
             "elapsed_ms": round(total_elapsed_ms, 1),
+            # The step-by-step figure: steps 1–3 prepare the scores, step 4
+            # tries every N, step 5 gives the letters.
+            "steps": {
+                "decimals": int(rule_result.evaluation.decimals),
+                "n_distinct": int(rule_result.n_distinct),
+                "upper_bound": upper_bound,
+                "lower_bound": lower_bound,
+                "unruled_searched": search_unruled,
+                "per_n": step_rows,
+            },
             # The brute-force check of DP-CPD's Ω′, not a competing method.
             "exhaustive": {
                 "ran": exhaustive_completed,

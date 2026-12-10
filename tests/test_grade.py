@@ -166,6 +166,10 @@ def test_table_per_number_of_grades(real_scores):
     assert [row["allowed"] for row in r.per_n] == [False] * 6 + [True, True]
     assert r.per_n[6]["omega_prime"] == pytest.approx(0.2706963173, abs=1e-9)
     assert r.per_n[0]["omega_prime"] is None
+    # Each allowed N carries its own best partition; the answer is one of them.
+    assert r.per_n[6]["cuts"] == r.cuts
+    assert r.per_n[7]["cuts"] == (1, 7, 14, 19, 126, 134, 135)
+    assert r.per_n[0]["cuts"] is None
 
 
 def test_duplicate_labels_are_refused():
