@@ -15,12 +15,24 @@
   --ink-3: #59636e;
   --rule: #e4e4e4;
   --rule-soft: #f0f0f0;
-  --accent: #0f62fe;
-  --accent-soft: #f5f8ff;
+  /* my.ku.th green. #03a96b is myku's own menu green; white text on it is
+     only 3.0:1, so buttons and green text use the darker --accent-strong
+     (4.7:1) and --accent-ink (5.4:1) to stay readable (WCAG AA). */
+  --accent: #03a96b;
+  --accent-strong: #008556;
+  --accent-ink: #007a4d;
+  --accent-hover: #006b44;
+  --accent-line: #a3dfc4;
+  --accent-soft: #f2fbf7;
+  --accent-tint: #e8f7f0;
 
   /* Match the macOS Terminal "Basic" profile: SF Mono for terminal glyphs,
      then Apple's Thai face when SF Mono does not contain the codepoint. */
   --font-terminal: "SFMono-Regular", "SF Mono", Menlo, Consolas, "Liberation Mono", "Thonburi", "Noto Sans Thai", "Leelawadee UI", monospace;
+
+  /* Body text: the same stack my.ku.th uses (Prompt from Google Fonts, then
+     Roboto). Numbers and code keep --font-terminal for aligned digits. */
+  --font-ui: "Prompt", "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans Thai", sans-serif;
 }
 
 /* Every figure that gets compared column-to-column. Proportional digits drift
@@ -59,7 +71,7 @@
 }
 
 body {
-  font-family: var(--font-terminal);
+  font-family: var(--font-ui);
   background-color: #f3f5f7;
   color: #333333;
   margin: 0;
@@ -130,7 +142,7 @@ label {
   padding: 10px 15px;
   font-size: 13px;
   font-weight: 500;
-  color: #0f62fe;
+  color: var(--accent);
   cursor: pointer;
   list-style: none;
 }
@@ -198,7 +210,7 @@ input[type="text"] {
 }
 
 input[type="text"]:focus {
-  border-color: #0f62fe;
+  border-color: var(--accent);
   outline: none;
 }
 
@@ -253,7 +265,7 @@ input[type="text"]:focus {
   order: 3;
   min-height: 210px;
   border: 1px dashed #7d8a98;
-  background-color: #f7faff;
+  background-color: var(--accent-soft);
   padding: 32px;
   text-align: center;
   border-radius: 14px;
@@ -268,21 +280,21 @@ input[type="text"]:focus {
 }
 
 .file-drop-area:hover, .file-drop-area.dragover {
-  background-color: #edf4ff;
-  border-color: #0f62fe;
-  box-shadow: 0 10px 26px rgba(15, 98, 254, 0.10);
+  background-color: var(--accent-tint);
+  border-color: var(--accent);
+  box-shadow: 0 10px 26px rgba(3, 169, 107, 0.14);
 }
 
 .upload-icon {
   width: 32px;
   height: 32px;
   margin-bottom: 18px;
-  color: #0f62fe;
+  color: var(--accent-strong);
 }
 
 .file-action {
   max-width: 100%;
-  color: #0b55d4;
+  color: var(--accent-ink);
   font-size: 17px;
   font-weight: 700;
   line-height: 1.4;
@@ -306,8 +318,8 @@ input[type="text"]:focus {
 
 .file-drop-area[data-state="selected"] {
   border-style: solid;
-  border-color: #78a9ff;
-  background-color: #eef5ff;
+  border-color: var(--accent-line);
+  background-color: var(--accent-tint);
 }
 
 .file-drop-area[data-state="selected"] .upload-icon {
@@ -363,7 +375,7 @@ input[type="file"] {
 }
 
 .btn-primary, .btn-icon {
-  background-color: #0f62fe;
+  background-color: var(--accent-strong);
   color: #ffffff;
   border: none;
   padding: 12px 20px;
@@ -375,7 +387,7 @@ input[type="file"] {
 }
 
 .btn-primary:hover, .btn-icon:hover {
-  background-color: #0353e9;
+  background-color: var(--accent-hover);
 }
 
 .btn-primary {
@@ -414,6 +426,19 @@ input[type="file"] {
 
 .btn-icon:hover {
   background-color: #f4f4f4;
+}
+
+/* Blue action next to the green primary ("เปลี่ยนข้อมูล"). White on #0f62fe
+   is 5.0:1, on the hover #0353e9 5.9:1. */
+.btn-icon.btn-blue {
+  background-color: #0f62fe;
+  border-color: #0f62fe;
+  color: #ffffff;
+}
+
+.btn-icon.btn-blue:hover {
+  background-color: #0353e9;
+  border-color: #0353e9;
 }
 
 /* ---------------------------------------------------------------------------
@@ -529,7 +554,7 @@ input[type="file"] {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background-color: #a6c8ff;
+  background-color: var(--accent-line);
 }
 
 /* The winner is carried by fill, weight, and colour — no accent rule needed. */
@@ -559,7 +584,7 @@ input[type="file"] {
   border: 1px solid transparent;
   border-radius: 4px;
   background: transparent;
-  color: var(--accent);
+  color: var(--accent-ink);
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
@@ -567,7 +592,7 @@ input[type="file"] {
 }
 
 .trace-link:hover {
-  border-color: #a6c8ff;
+  border-color: var(--accent-line);
   background-color: #ffffff;
 }
 
@@ -761,8 +786,8 @@ input[type="file"] {
 }
 
 .tab-btn.active {
-  color: #0f62fe;
-  border-bottom-color: #0f62fe;
+  color: var(--accent-ink);
+  border-bottom-color: var(--accent);
 }
 
 .tab-content {
@@ -828,9 +853,9 @@ input[type="file"] {
 }
 
 .error-message[data-tone="info"] {
-  border-color: #a6c8ff;
-  background-color: #edf5ff;
-  color: #0043ce;
+  border-color: var(--accent-line);
+  background-color: var(--accent-tint);
+  color: var(--accent-hover);
 }
 
 .error-message > .icon {
@@ -889,21 +914,21 @@ textarea {
 }
 
 :where(button, [href], input, select, summary, [tabindex]):focus-visible {
-  outline: 2px solid #0f62fe;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 2px;
 }
 
 .file-drop-area:focus-within {
-  outline: 2px solid #0f62fe;
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
-  background-color: #f0f4ff;
-  border-color: #0f62fe;
+  background-color: var(--accent-tint);
+  border-color: var(--accent);
 }
 
 input[type="text"]:focus-visible {
-  border-color: #0f62fe;
-  outline: 2px solid #0f62fe;
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -1043,7 +1068,7 @@ input[type="text"]:focus-visible {
   width: 16px;
   height: 16px;
   margin: 2px 0 0;
-  accent-color: #0f62fe;
+  accent-color: var(--accent);
   cursor: pointer;
 }
 
@@ -1084,9 +1109,9 @@ input[type="text"]:focus-visible {
 }
 
 .notice[data-level="info"] {
-  border-color: #c9dcff;
-  background-color: #f2f7ff;
-  color: #0043ce;
+  border-color: var(--accent-line);
+  background-color: var(--accent-tint);
+  color: var(--accent-hover);
 }
 
 .form-actions {
@@ -1151,7 +1176,7 @@ input[type="text"]:focus-visible {
    place the "working" text appears, so it keeps a high-contrast surface
    instead of the muted disabled grey. */
 .btn-primary[data-state="running"]:disabled {
-  background-color: #0043ce;
+  background-color: var(--accent-hover);
   color: #ffffff;
   cursor: progress;
 }
@@ -1204,9 +1229,9 @@ input[type="text"]:focus-visible {
 }
 
 .export-status[data-tone="info"] {
-  border-color: #c9dcff;
-  background-color: #f2f7ff;
-  color: #0043ce;
+  border-color: var(--accent-line);
+  background-color: var(--accent-tint);
+  color: var(--accent-hover);
 }
 
 /* Provenance is read once per session: no fill, no border, just a labelled
@@ -1247,7 +1272,7 @@ input[type="text"]:focus-visible {
 .log-panel-toggle:focus-visible,
 .log-close-button:focus-visible,
 .log-clear-button:focus-visible {
-  outline: 2px solid #78a9ff;
+  outline: 2px solid var(--accent-line);
   outline-offset: 2px;
 }
 
@@ -1259,7 +1284,7 @@ body.log-panel-open .log-panel-toggle {
 
 .log-toggle-icon,
 .log-terminal-icon {
-  color: #78a9ff;
+  color: var(--accent-line);
   font-family: var(--font-terminal);
   font-weight: 700;
   letter-spacing: -2px;
@@ -1270,7 +1295,7 @@ body.log-panel-open .log-panel-toggle {
   height: 20px;
   padding: 0 5px;
   border-radius: 10px;
-  background: #0f62fe;
+  background: var(--accent);
   color: #ffffff;
   box-sizing: border-box;
   font-size: 11px;
@@ -1400,7 +1425,7 @@ body.log-panel-open .execution-log-panel {
 }
 
 .log-run-status[data-status="running"] .log-status-dot {
-  background: #78a9ff;
+  background: var(--accent-line);
   box-shadow: 0 0 0 4px rgba(120, 169, 255, 0.12);
   animation: log-status-pulse 1.4s ease-in-out infinite;
 }
@@ -1521,7 +1546,7 @@ body.log-panel-open .execution-log-panel {
 
 .log-entry[data-level="running"] .log-step-marker {
   border-color: #4589ff;
-  color: #a6c8ff;
+  color: var(--accent-line);
 }
 
 .log-entry[data-level="success"] .log-step-marker,

@@ -182,7 +182,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let preflightToken = 0
   let latestResult: CalculationResult | null = null
 
-  const DEFAULT_FILE_ACTION = 'เลือกไฟล์คะแนน'
+  const DEFAULT_FILE_ACTION = 'เลือกไฟล์'
   const DEFAULT_FILE_MSG = 'หรือลากไฟล์มาวางที่นี่'
   const ACCEPTED_EXTENSIONS = ['.csv', '.xlsx', '.xls']
 
