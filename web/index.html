@@ -55,12 +55,18 @@
         <!-- Input Section -->
         <div class="card input-section" id="inputSection">
           <h1>Optimal CPD using 1D-Kmeans with Dynamic Programming</h1>
-          <p class="subtitle">อัปโหลดชุดคะแนน แล้วเปรียบเทียบทุกวิธีภายใต้จำนวนเกรดเดียวกัน</p>
+          <p class="subtitle">อัปโหลดชุดคะแนน DP-CPD หาการแบ่งกลุ่มที่ได้ Ω′ สูงสุด และเว้นเกรดเฉพาะเมื่อมีช่องว่างของคะแนนรองรับ (θ ≤ Θ)</p>
 
           <form id="cpdForm" class="calculation-form">
             <div class="form-group upload-group">
               <label class="upload-label" for="fileUpload">เลือกชุดข้อมูลเพื่อเริ่มต้น</label>
               <p class="upload-intro" id="uploadIntro">ระบบจะตรวจหาคอลัมน์คะแนนและประเมินต้นทุนการคำนวณก่อนเริ่มรัน</p>
+              <!-- Outside the drop area: the file input covers that box, so a
+                   button inside it would open the picker instead. -->
+              <button type="button" class="sample-trigger" id="sampleOpenBtn" aria-haspopup="dialog">
+                <svg class="icon" aria-hidden="true"><use href="#i-info" /></svg>
+                ดูตัวอย่างไฟล์ข้อมูล
+              </button>
 
               <div class="file-drop-area" id="fileDropArea" data-state="empty">
                 <svg class="upload-icon" aria-hidden="true"><use href="#i-upload" /></svg>
@@ -80,26 +86,8 @@
             <div class="run-setup hidden" id="runSetup">
               <div class="setup-heading">
                 <h2>กำหนดจำนวนเกรด</h2>
-                <p>ตรวจสอบ |L| ก่อนให้ระบบเปรียบเทียบทุกวิธีด้วยงบ label เดียวกัน</p>
+                <p>|L| คือจำนวนเกรดที่มีให้ใช้ ระบบจะเว้นเกรดได้เฉพาะเมื่อมีช่องว่างของคะแนนที่กว้างพอรองรับ</p>
               </div>
-
-              <details class="help-details upload-help">
-                <summary>ดูคำแนะนำรูปแบบไฟล์และตัวอย่าง</summary>
-                <div class="help-content">
-                  <p>ระบบรองรับไฟล์ <strong>.csv</strong> และ <strong>.xlsx</strong> โดยระบบจะดึงคะแนนจากคอลัมน์ที่ชื่อว่า <code>score</code>, <code>total</code> หรือ <code>คะแนน</code> หากไม่มีคอลัมน์ชื่อเหล่านี้ ระบบจะใช้คอลัมน์ที่เป็นตัวเลขคอลัมน์สุดท้ายแทน</p>
-                  <p><strong>ตัวอย่างโครงสร้างข้อมูล:</strong></p>
-                  <table class="example-table">
-                    <thead>
-                      <tr><th>student_id</th><th>name</th><th>score</th></tr>
-                    </thead>
-                    <tbody>
-                      <tr><td>640101</td><td>สมชาย ใจดี</td><td>85.5</td></tr>
-                      <tr><td>640102</td><td>สมหญิง สวยงาม</td><td>92.0</td></tr>
-                      <tr><td>640103</td><td>สมหมาย ตั้งใจ</td><td>74.0</td></tr>
-                    </tbody>
-                  </table>
-                </div>
-              </details>
 
               <div class="form-group">
                 <label for="labelsInput">ระดับเกรด (คั่นด้วยเครื่องหมายจุลภาค ,)</label>
@@ -114,7 +102,7 @@
                 />
                 <p class="field-hint" id="labelsHint">
                   <span class="field-hint-metric">|L| = <strong id="labelBudget">8</strong> ระดับ</span>
-                  <span class="field-hint-note" id="labelsNote">จำนวนเกรดคงที่ ระบบจะไม่ลดให้เอง</span>
+                  <span class="field-hint-note" id="labelsNote">ใช้ได้ไม่เกิน |L| เกรด · เว้นได้เมื่อ θ ≤ Θ</span>
                 </p>
                 <p class="field-error hidden" id="labelsError" role="alert"></p>
               </div>
@@ -163,56 +151,20 @@
         <div class="card result-section hidden" id="resultSection">
           <div class="result-header">
             <h2 id="resultHeading" tabindex="-1">ผลลัพธ์การแบ่งกลุ่ม</h2>
-            <div class="result-actions">
-              <button type="button" class="btn-icon" id="exportXlsxBtn">
-                <svg class="icon" aria-hidden="true"><use href="#i-file-xlsx" /></svg>
-                .xlsx
-              </button>
-              <button type="button" class="btn-icon" id="exportCsvBtn">
-                <svg class="icon" aria-hidden="true"><use href="#i-file-csv" /></svg>
-                .csv
-              </button>
-              <button type="button" class="btn-icon" id="copyBtn">
-                <svg class="icon" aria-hidden="true"><use href="#i-copy" /></svg>
-                คัดลอกตาราง
-              </button>
-              <button type="button" class="btn-icon btn-blue" id="resetBtn">ปรับค่าแล้วรันใหม่</button>
-            </div>
           </div>
-
-          <p class="export-status hidden" id="exportStatus" role="status"></p>
 
           <ul class="notice-list" id="resultNotices"></ul>
 
-          <!-- Zone A — the verdict. Ω′ means nothing alone; the ranking is the
-               product, so it leads and the winner's number hangs off it. -->
-          <section class="methods-container" aria-labelledby="methodsHeading">
-            <div class="section-head">
-              <h3 id="methodsHeading">อันดับอัลกอริทึมในรอบนี้</h3>
-              <p class="methods-subnote" id="methodsSubnote"></p>
-            </div>
-
-            <table class="method-table">
-              <thead>
-                <tr>
-                  <th scope="col" class="col-rank">#</th>
-                  <th scope="col" class="col-name">วิธี</th>
-                  <th scope="col" class="col-omega" aria-sort="descending">Ω′</th>
-                  <th scope="col" class="col-delta">Δ จากที่ดีที่สุด</th>
-                  <th scope="col" class="col-bar">สัดส่วน</th>
-                  <th scope="col" class="col-trace"><span class="visually-hidden">การคำนวณ</span></th>
-                </tr>
-              </thead>
-              <tbody id="methodScoresList"></tbody>
-            </table>
-
-            <p class="method-note hidden" id="methodTableNote"></p>
-
+          <!-- Zone A — the verdict. DP-CPD is the only method; its Ω′ and the
+               factors that produced it. Exhaustive search is a footnote that
+               checks it, never a second option. -->
+          <section class="verdict" aria-labelledby="verdictHeading">
+            <h3 id="verdictHeading" class="visually-hidden">ผลของ DP-CPD</h3>
             <div class="score-display">
               <div class="score-main">
-                <span class="score-label">Ω′ ของวิธีที่ชนะ</span>
+                <span class="score-label">Ω′ ของ DP-CPD</span>
                 <span class="score-value" id="omegaPrimeVal">0.0000</span>
-                <span class="method-badge" id="methodBadge">อัลกอริทึม</span>
+                <span class="score-meta" id="scoreMeta"></span>
               </div>
               <div class="score-factors" id="scoreFactors">
                 <span class="score-eq" aria-hidden="true">=</span>
@@ -231,6 +183,10 @@
                   <span class="factor-value" id="omega3Val">0.0000</span>
                 </div>
               </div>
+            </div>
+            <div class="verdict-foot">
+              <p class="verify-note" id="verifyNote"></p>
+              <button type="button" class="trace-link" id="traceLink" aria-label="ดูการคำนวณ Ω′ ของ DP-CPD ใน execution log">ดูสูตร →</button>
             </div>
           </section>
 
@@ -275,7 +231,39 @@
                 </table>
               </div>
             </div>
+            <!-- Under the result table, for both tabs: switch between the
+                 gradings with the same best Ω′. Hidden when there is one. -->
+            <nav class="tie-pager hidden" id="tiePager" aria-label="ทางเลือกที่ได้ Ω′ เท่ากัน">
+              <p class="tie-pager-note" id="tiePagerNote"></p>
+              <div class="tie-pager-controls">
+                <button type="button" class="pager-step" id="tiePrev">‹ ก่อนหน้า</button>
+                <ol class="pager-pages" id="tiePages"></ol>
+                <button type="button" class="pager-step" id="tieNext">ถัดไป ›</button>
+              </div>
+            </nav>
           </div>
+
+          <!-- Under the pager: start over first, then take the grading away. -->
+          <div class="result-actions" role="group" aria-label="จัดการผลลัพธ์">
+            <button type="button" class="btn-icon btn-blue" id="resetBtn">
+              <svg class="icon" aria-hidden="true"><use href="#i-retry" /></svg>
+              เปลี่ยนข้อมูล
+            </button>
+            <button type="button" class="btn-icon" id="exportXlsxBtn">
+              <svg class="icon" aria-hidden="true"><use href="#i-file-xlsx" /></svg>
+              .xlsx
+            </button>
+            <button type="button" class="btn-icon" id="exportCsvBtn">
+              <svg class="icon" aria-hidden="true"><use href="#i-file-csv" /></svg>
+              .csv
+            </button>
+            <button type="button" class="btn-icon" id="copyBtn">
+              <svg class="icon" aria-hidden="true"><use href="#i-copy" /></svg>
+              คัดลอกตาราง
+            </button>
+          </div>
+          <p class="export-status hidden" id="exportStatus" role="status"></p>
+
           <div class="meta-info">จำนวนข้อมูลทั้งหมด: <span id="totalRecords"></span> รายการ</div>
 
           <!-- Zone C — provenance. Read once per session, so it sits last. -->
@@ -286,6 +274,45 @@
         </div>
       </div>
     </div>
+
+    <dialog class="sample-dialog" id="sampleDialog" aria-labelledby="sampleDialogTitle">
+      <header class="sample-dialog-header">
+        <h2 id="sampleDialogTitle">ตัวอย่างไฟล์ข้อมูล</h2>
+        <button type="button" class="log-close-button" id="sampleCloseBtn" aria-label="ปิดตัวอย่างไฟล์">×</button>
+      </header>
+
+      <div class="sample-dialog-body">
+        <ul class="sample-rules">
+          <li>ไฟล์ <strong>.csv</strong> หรือ <strong>.xlsx</strong> แถวแรกเป็นชื่อคอลัมน์ หนึ่งแถวต่อนักศึกษาหนึ่งคน</li>
+          <li>ตั้งชื่อคอลัมน์คะแนนว่า <code>score</code>, <code>total</code> หรือ <code>คะแนน</code> หากไม่มี ระบบจะใช้คอลัมน์ตัวเลขคอลัมน์สุดท้ายแทน</li>
+          <li>คอลัมน์อื่น เช่น รหัสหรือชื่อ ใส่ได้ตามปกติ ระบบไม่นำไปคำนวณ</li>
+          <li>คะแนนอยู่ในช่วง 0–100 แถวที่คะแนนว่างหรือไม่ใช่ตัวเลขจะถูกตัดออก และจำนวนเกรดต้องไม่เกิน 2n′ + 1 (n′ = จำนวนคะแนนที่ไม่ซ้ำ)</li>
+        </ul>
+
+        <div class="sample-preview">
+          <p class="sample-preview-caption">
+            <code id="sampleFilename"></code>
+            <span id="sampleRowCount"></span>
+          </p>
+          <div class="sample-table-wrap">
+            <table class="example-table">
+              <thead>
+                <tr><th>student_id</th><th>name</th><th>score</th></tr>
+              </thead>
+              <tbody id="sampleTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <footer class="sample-dialog-footer">
+        <button type="button" class="btn-icon" id="sampleCloseFooterBtn">ปิด</button>
+        <button type="button" class="btn-primary" id="sampleDownloadBtn">
+          <svg class="icon" aria-hidden="true"><use href="#i-file-csv" /></svg>
+          ดาวน์โหลดไฟล์ตัวอย่าง (.csv)
+        </button>
+      </footer>
+    </dialog>
 
     <button
       type="button"
@@ -328,7 +355,7 @@
         <div class="log-empty-state" id="logEmptyState">
           <span aria-hidden="true">{ }</span>
           <strong>ยังไม่มี execution log</strong>
-          <p>เมื่อเริ่มคำนวณ ระบบจะแสดงการอ่านไฟล์ การเลือกข้อมูล และผลของแต่ละอัลกอริทึมที่นี่</p>
+          <p>เมื่อเริ่มคำนวณ ระบบจะแสดงการอ่านไฟล์ การเลือกข้อมูล และขั้นตอนของ DP-CPD ที่นี่</p>
         </div>
         <ol class="log-timeline" id="logTimeline" aria-live="polite"></ol>
       </div>

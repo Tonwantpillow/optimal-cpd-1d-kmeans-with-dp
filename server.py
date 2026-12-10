@@ -3,13 +3,14 @@ from __future__ import annotations
 import asyncio
 import io
 import json
-import math
 import re
 import threading
 import time
 import traceback
 from collections.abc import AsyncIterator
+from itertools import islice
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from typing import Any, Literal
 from urllib.parse import quote
 
@@ -21,17 +22,27 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
+from omega_ckmeans import grade as omega_grade
 from optimal_cpd_omega_prime import (
     SearchCancelled,
-    assign_labels,
-    dp_best,
-    exhaustive_best_for_k,
+    exhaustive_cpd,
+    exhaustive_cpd_count,
 )
+
+# DP-CPD is the only method: it grades the scores. Exhaustive search is not a
+# method next to it, only a brute-force check of its Ω′ when it is affordable.
+RULE_METHOD_NAME = "DP-CPD"
+RULE_TRACE = "Rule"
+# Ω′ of DP-CPD is exact; the check recomputes it in floats.
+VERIFY_TOLERANCE = 1e-9
+# Gradings with the same best Ω′ sent to the page. They are counted in full;
+# past this many only the count is shown.
+MAX_TIED_SHOWN = 500
 
 
 app = FastAPI(title="CPD Calculator API")
 
-# --- Exhaustive-search cost budget -----------------------------------------
+# --- Exhaustive-check cost budget ------------------------------------------
 # Measured on this codebase: 1,560,780 candidates in 36.8 s ≈ 42,000/s. The
 # limits below are expressed in candidates so the UI can quote a cost before
 # the user commits, instead of discovering it by waiting.
@@ -189,29 +200,35 @@ def parse_labels(labels: str) -> list[str]:
     return symbols
 
 
-def check_label_budget(sample_size: int, num_labels: int) -> None:
-    """Refuse to run when n < |L| instead of quietly shrinking k.
+def check_gradable(values_desc: np.ndarray, num_labels: int) -> None:
+    """Refuse to run when no CPD can satisfy θ ≤ Θ.
 
-    `min(num_labels, n)` would make the system sweep k on its own, which is
-    exactly what Ω′ cannot survive: the metric only compares methods at a fixed
-    label budget.
+    N groups leave θ = |L| − N grades unused and have at most N + 1 qualifying
+    gaps, so a CPD exists exactly when |L| ≤ 2n′ + 1 (n′ distinct scores).
     """
-    if sample_size < num_labels:
+    n_distinct = int(len(np.unique(values_desc)))
+    max_labels = 2 * n_distinct + 1
+    if num_labels > max_labels:
         raise CalculationFlowError(
             400,
             bilingual(
-                f"ข้อมูลมี {sample_size:,} คะแนน แต่ระบุ |L| = {num_labels} ระดับ "
-                f"ระบบจะไม่ลดจำนวนเกรดให้เอง เพราะ Ω′ เปรียบเทียบได้เฉพาะที่ |L| คงที่ "
-                f"— ลดระดับเกรดเหลือไม่เกิน {sample_size} ระดับ หรือใช้ข้อมูลที่ใหญ่ขึ้น",
-                f"n={sample_size} is smaller than |L|={num_labels}; "
-                "k is a fixed input and will not be reduced automatically.",
+                f"แบ่งกลุ่มไม่ได้: |L| = {num_labels} มากกว่า 2n′ + 1 = {max_labels} "
+                f"(n′ = {n_distinct} คะแนนที่ไม่ซ้ำ) ไม่มีการแบ่งใดที่เว้นเกรดได้ครบตามกติกา θ ≤ Θ "
+                f"— ลดระดับเกรดเหลือไม่เกิน {max_labels} ระดับ",
+                f"Not gradable: |L|={num_labels} > 2n'+1={max_labels}.",
             ),
         )
 
 
-def exhaustive_budget(sample_size: int, cluster_count: int) -> dict[str, Any]:
-    """Quote the cost of the exhaustive search before anyone commits to it."""
-    candidate_count = math.comb(sample_size - 1, cluster_count - 1)
+def exhaustive_budget(values_desc: np.ndarray, num_labels: int) -> dict[str, Any]:
+    """Quote the cost of the exhaustive check before anyone commits to it.
+
+    It covers what DP-CPD covers: every K = 1..min(|L|, n′), equal scores kept
+    together, so Σ C(n′−1, K−1) candidates.
+    """
+    n_distinct = int(len(np.unique(values_desc)))
+    max_groups = min(num_labels, n_distinct)
+    candidate_count = exhaustive_cpd_count(values_desc, num_labels)
     estimated_seconds = candidate_count / EXHAUSTIVE_RATE_PER_SEC
     if candidate_count <= EXHAUSTIVE_AUTO_LIMIT:
         mode = "auto"
@@ -221,7 +238,7 @@ def exhaustive_budget(sample_size: int, cluster_count: int) -> dict[str, Any]:
         mode = "refused"
     return {
         "candidate_count": candidate_count,
-        "candidate_formula": f"C({sample_size - 1},{cluster_count - 1})",
+        "candidate_formula": f"Σ C({n_distinct - 1}, K−1), K = 1…{max_groups}",
         "estimated_seconds": round(estimated_seconds, 1),
         "mode": mode,
         "auto_limit": EXHAUSTIVE_AUTO_LIMIT,
@@ -243,8 +260,6 @@ def data_warnings(
     sample_size: int,
     num_labels: int,
     removed_count: int,
-    budget: dict[str, Any],
-    force_exhaustive: bool,
 ) -> list[dict[str, str]]:
     """Say out loud everything that makes a result less trustworthy."""
     warnings: list[dict[str, str]] = []
@@ -270,24 +285,171 @@ def data_warnings(
             "level": "info",
             "text": f"ตัดแถวที่ว่างหรือไม่ใช่ตัวเลขออก {removed_count:,} รายการก่อนคำนวณ",
         })
-    if budget["mode"] == "refused":
-        warnings.append({
-            "level": "warning",
-            "text": (
-                f"ข้ามการค้นแบบ Exhaustive เพราะต้องประเมิน {budget['candidate_count']:,} "
-                f"partitions ({format_duration(budget['estimated_seconds'])}) "
-                "ผลนี้จึงไม่มี ground truth มายืนยันว่าเป็น global optimum"
-            ),
-        })
-    elif budget["mode"] == "confirm" and not force_exhaustive:
-        warnings.append({
-            "level": "warning",
-            "text": (
-                f"ไม่ได้รัน Exhaustive ({budget['candidate_count']:,} partitions) "
-                "ผลนี้เทียบกับ ground truth ไม่ได้"
-            ),
-        })
     return warnings
+
+
+def grading_rows(
+    values_desc: np.ndarray,
+    cuts: Any,
+    group_labels: Any,
+    grade_symbols: list[str],
+    upper_bound: float,
+    lower_bound: float,
+) -> tuple[list[dict[str, Any]], Any]:
+    """One row per grade in label order for a partition and its letters.
+
+    A skipped grade becomes a row for the gap it sits in. Returns the rows and
+    the function that names a gap position.
+    """
+    bounds = [0, *(int(cut) for cut in cuts), len(values_desc)]
+    segments = [values_desc[a:b] for a, b in zip(bounds[:-1], bounds[1:])]
+    cluster_bounds = [(float(segment[0]), float(segment[-1])) for segment in segments]
+    group_labels = list(group_labels)
+    n_groups = len(group_labels)
+
+    def gap_name(position: int) -> str:
+        if position == 0:
+            return "ขอบบน (γu)"
+        if position == n_groups:
+            return "ขอบล่าง (γl)"
+        return f"ระหว่าง {group_labels[position - 1]} กับ {group_labels[position]} (δ{position})"
+
+    rows: list[dict[str, Any]] = []
+    group_index = 0
+    for symbol in grade_symbols:
+        if group_index < n_groups and symbol == group_labels[group_index]:
+            segment = segments[group_index]
+            rows.append({
+                "grade": symbol,
+                "skipped": False,
+                "min": float(segment.min()),
+                "max": float(segment.max()),
+                "amount": int(len(segment)),
+            })
+            group_index += 1
+        else:
+            # A skipped grade sits in the gap above the next group to be
+            # graded: position 0 is the top edge, position N the bottom edge.
+            rows.append({
+                "grade": symbol,
+                "skipped": True,
+                "gap_high": cluster_bounds[group_index - 1][1] if group_index > 0 else upper_bound,
+                "gap_low": cluster_bounds[group_index][0] if group_index < n_groups else lower_bound,
+                "gap_name": gap_name(group_index),
+                "amount": 0,
+            })
+    return rows, gap_name
+
+
+def tied_gradings_payload(
+    rule: Any,
+    values_desc: np.ndarray,
+    grade_symbols: list[str],
+    upper_bound: float,
+    lower_bound: float,
+) -> dict[str, Any] | None:
+    """Every grading with the same best Ω′ as DP-CPD's, as far as the page shows.
+
+    None when the best Ω′ is 0: then every allowed partition ties and listing
+    them says nothing.
+    """
+    if rule.tied is None:
+        return None
+    taken = list(islice(rule.tied.gradings, MAX_TIED_SHOWN + 1))
+    complete = len(taken) <= MAX_TIED_SHOWN
+    shown = taken[:MAX_TIED_SHOWN]
+    gradings = []
+    for option, tied in enumerate(shown, start=1):
+        rows, _ = grading_rows(
+            values_desc, tied.cuts, tied.group_labels, grade_symbols, upper_bound, lower_bound,
+        )
+        gradings.append({
+            "option": option,
+            "chosen": bool(tied.chosen),
+            "N": int(tied.evaluation.N),
+            "omega_prime": round(float(tied.evaluation.omega_prime), 4),
+            "omega1": round(float(tied.evaluation.omega1), 4),
+            "omega2": round(float(tied.evaluation.omega2), 4),
+            "omega3": round(float(tied.evaluation.omega3), 4),
+            "sigma": round(float(tied.evaluation.sigma), 4),
+            "cuts": [int(cut) for cut in tied.cuts],
+            "skipped_labels": list(tied.skipped_labels),
+            "rows": rows,
+        })
+    return {
+        "n_partitions": int(rule.tied.n_partitions),
+        "n_gradings": len(taken) if complete else None,
+        "complete": complete,
+        "gradings": gradings,
+    }
+
+
+def rule_partition(
+    values_desc: np.ndarray,
+    rule: Any,
+    grade_symbols: list[str],
+    upper_bound: float,
+    lower_bound: float,
+) -> tuple[SimpleNamespace, list[dict[str, Any]], list[str]]:
+    """Re-express a `grade()` result in the shape the server and its trace use.
+
+    `grade()` works on distinct scores; everything here works on the sorted
+    list of every score, so its cuts become positions in `values_desc`. It was
+    called with `values_desc` itself, so `score_labels` lines up with it.
+
+    Returns the partition, one row per grade in label order (a skipped grade
+    becomes a row for the gap it was placed at), and the placement lines for
+    the execution log.
+    """
+    labels_desc = rule.score_labels
+    cuts = tuple(
+        position for position in range(1, len(labels_desc))
+        if labels_desc[position] != labels_desc[position - 1]
+    )
+    bounds = [0, *cuts, len(values_desc)]
+    segments = [values_desc[a:b] for a, b in zip(bounds[:-1], bounds[1:])]
+    cluster_bounds = [(float(segment[0]), float(segment[-1])) for segment in segments]
+    evaluation = rule.evaluation
+    partition = SimpleNamespace(
+        cuts=cuts,
+        N=evaluation.N,
+        cluster_bounds=cluster_bounds,
+        theta=evaluation.theta,
+        Theta=evaluation.Theta,
+        omega1=float(evaluation.omega1),
+        omega2=float(evaluation.omega2),
+        omega3=float(evaluation.omega3),
+        sigma=float(evaluation.sigma),
+        omega_prime=float(evaluation.omega_prime),
+    )
+
+    group_labels = list(rule.group_labels)
+    n_groups = len(group_labels)
+    rows, gap_name = grading_rows(
+        values_desc, cuts, group_labels, grade_symbols, upper_bound, lower_bound,
+    )
+
+    widest = max(evaluation.widths)
+    gaps = [evaluation.gamma_u, *evaluation.gaps, evaluation.gamma_l]
+    gap_lines = [
+        f"{gap_name(position)} = {gap:g} {'≥' if gap >= widest else '<'} W = {widest:g}"
+        + (" → เข้าเกณฑ์" if gap >= widest else "")
+        for position, gap in enumerate(gaps)
+    ]
+    skipped_lines = [
+        f"{row['grade']} → {row['gap_name']}: ช่วงคะแนน {row['gap_low']:g}–{row['gap_high']:g}"
+        for row in rows if row["skipped"]
+    ]
+    placement = [
+        f"θ = |L| − N = {len(grade_symbols)} − {n_groups} = {evaluation.theta} เกรดต้องเว้น, "
+        f"Θ = {evaluation.Theta} ช่องว่างเข้าเกณฑ์ (กว้าง ≥ กลุ่มที่กว้างที่สุด W = {widest:g})",
+        *gap_lines,
+        "ลำดับการวาง: ช่องว่างขอบก่อน (กว้างกว่าก่อน) แล้วช่องว่างระหว่างกลุ่ม (กว้างกว่าก่อน); "
+        "กว้างเท่ากันเลือกตำแหน่งล่างกว่า; หนึ่งช่องเว้นได้หนึ่งเกรด",
+        *(skipped_lines or ["ไม่มีเกรดที่เว้น"]),
+        f"กลุ่มได้เกรด (บนลงล่าง): {', '.join(group_labels)}",
+    ]
+    return partition, rows, placement
 
 
 async def calculation_events(
@@ -372,10 +534,10 @@ async def calculation_events(
         named_gaps.extend(f"δ{index + 1}={value:g}" for index, value in enumerate(deltas))
         named_gaps.append(f"γl={gamma_l:g}")
         if result.Theta >= 1:
-            raw_omega1 = result.theta / result.Theta
+            raw_omega1 = 1 - abs(result.Theta - result.theta) / result.Theta
             omega1_formula = (
-                f"Ω1 = clamp(θ[ตัวเล็ก] / Θ[ตัวใหญ่], 0, 1) "
-                f"= clamp({result.theta} / {result.Theta}, 0, 1) "
+                f"Ω1 = clamp(1 − |Θ − θ| / Θ, 0, 1) "
+                f"= clamp(1 − |{result.Theta} − {result.theta}| / {result.Theta}, 0, 1) "
                 f"= {result.omega1:.6f} (raw={raw_omega1:.6f})"
             )
         else:
@@ -497,24 +659,20 @@ async def calculation_events(
 
         grade_symbols = parse_labels(labels)
         num_labels = len(grade_symbols)
-        check_label_budget(len(values_desc), num_labels)
+        check_gradable(values_desc, num_labels)
 
-        # k is |L| exactly — never min(|L|, n). check_label_budget guarantees
-        # the data can carry the budget the user asked for.
-        cluster_count = num_labels
         upper_bound, lower_bound = UPPER_BOUND, LOWER_BOUND
         yield log_event(
             "กำหนดค่าการแบ่งกลุ่ม",
             (
-                f"labels=[{', '.join(grade_symbols)}], |L|=k={cluster_count} (คงที่ ไม่ sweep), "
-                f"ขอบเขตคะแนน L={lower_bound:g}, U={upper_bound:g}"
+                f"labels=[{', '.join(grade_symbols)}], |L|={num_labels}, "
+                f"ขอบเขตคะแนน L={lower_bound:g}, U={upper_bound:g}\n"
+                "DP-CPD เลือกจำนวนกลุ่ม N ≤ |L| เอง และเว้นเกรดได้เฉพาะเมื่อ θ ≤ Θ"
             ),
         )
 
-        budget = exhaustive_budget(len(values_desc), cluster_count)
-        run_warnings = data_warnings(
-            len(values_desc), num_labels, removed_count, budget, force_exhaustive,
-        )
+        budget = exhaustive_budget(values_desc, num_labels)
+        run_warnings = data_warnings(len(values_desc), num_labels, removed_count)
         for warning in run_warnings:
             yield log_event(
                 "ข้อควรระวังของชุดข้อมูลนี้",
@@ -522,76 +680,156 @@ async def calculation_events(
                 "warning" if warning["level"] == "warning" else "info",
             )
 
-        methods_evaluated: list[dict[str, Any]] = []
-
+        # DP-CPD decides the grades: the best Ω′ over every N that passes
+        # θ ≤ Θ, with skipped grades placed at qualifying gaps.
         yield log_event(
-            "เริ่ม Dynamic Programming",
-            f"ค้นหา 1-D k-means ที่มี SSE ต่ำที่สุดสำหรับ n={len(values_desc):,}, k={cluster_count}",
+            "เริ่ม DP-CPD",
+            (
+                "ลองทุกจำนวนกลุ่ม N = 1 … min(|L|, n′) (n′ = จำนวนคะแนนที่ไม่ซ้ำ) "
+                "หาการแบ่งที่ Ω′ สูงสุดในบรรดาการแบ่งที่ θ ≤ Θ: เกรดจะถูกเว้นได้ก็ต่อเมื่อ"
+                "มีช่องว่างที่กว้างอย่างน้อยเท่ากลุ่มที่กว้างที่สุดรองรับ\n"
+                "dynamic programming ไม่ไล่ทุกการแบ่ง: การแบ่งที่ state (ρ, D, c) เดียวกัน "
+                "มี Ω1, Ω2 เท่ากัน จึงเก็บไว้เฉพาะตัวที่ Sp2 น้อยที่สุด (Ω3 สูงสุด)\n"
+                "คะแนนที่เท่ากันอยู่กลุ่มเดียวกันเสมอ"
+            ),
             "running",
         )
         algorithm_started = time.perf_counter()
-        result_dp = await asyncio.to_thread(
-            dp_best,
-            values_desc,
-            num_labels,
-            upper_bound,
-            lower_bound,
-            cluster_count,
-        )
-        dp_elapsed_ms = (time.perf_counter() - algorithm_started) * 1000
-        if result_dp:
-            methods_evaluated.append(
-                {
-                    "name": "1-D k-means (Dynamic Programming)",
-                    "trace": "DP",
-                    "res": result_dp,
-                }
+        try:
+            rule_result = await asyncio.to_thread(
+                omega_grade, values_desc.tolist(), grade_symbols, upper_bound, lower_bound,
+                list_ties=True,
             )
-            yield log_event(
-                "Dynamic Programming เสร็จสิ้น",
-                (
-                    f"cuts={result_dp.cuts}, Ω′={result_dp.omega_prime:.4f}, "
-                    f"ใช้เวลา {dp_elapsed_ms:,.1f} ms"
-                ),
-                "success",
-            )
-            for trace_event in omega_trace_events("DP", result_dp, "DP"):
-                yield trace_event
+        except ValueError as exc:
+            raise CalculationFlowError(
+                400,
+                bilingual(f"DP-CPD ใช้กับข้อมูลนี้ไม่ได้: {exc}", f"DP-CPD cannot grade: {exc}"),
+            ) from exc
+        rule_elapsed_ms = (time.perf_counter() - algorithm_started) * 1000
 
+        if rule_result.status == "cannot_grade":
+            # check_gradable refuses these first; this only guards the contract.
+            raise CalculationFlowError(
+                400,
+                bilingual(
+                    f"แบ่งกลุ่มไม่ได้ตามกติกา θ ≤ Θ: |L| = {rule_result.num_labels} > 2n′ + 1 = "
+                    f"{rule_result.max_labels_supported}",
+                    "Not gradable under θ ≤ Θ.",
+                ),
+            )
+
+        result, grade_rows, placement_lines = rule_partition(
+            values_desc, rule_result, grade_symbols, upper_bound, lower_bound,
+        )
+        skipped_labels = list(rule_result.skipped_labels)
+        yield log_event(
+            "DP-CPD เสร็จสิ้น",
+            (
+                f"N = {result.N} กลุ่ม, เกรดที่เว้น: {', '.join(skipped_labels) or 'ไม่มี'}, "
+                f"Ω′={result.omega_prime:.4f}, ใช้เวลา {rule_elapsed_ms:,.1f} ms"
+            ),
+            "success",
+        )
+        per_n_lines = [
+            (
+                f"N = {row['N']}: θ = {num_labels - row['N']}, "
+                + (
+                    f"Ω′ สูงสุด = {row['omega_prime']:.6f}"
+                    if row["allowed"]
+                    else (
+                        "ไม่มีการแบ่งที่ผ่าน θ ≤ Θ"
+                        if row["N"] <= rule_result.n_distinct
+                        else f"เกินจำนวนคะแนนที่ไม่ซ้ำ (n′ = {rule_result.n_distinct})"
+                    )
+                )
+            )
+            for row in rule_result.per_n
+        ]
+        tie_text = {
+            "unique": "มีการแบ่งเดียวที่ได้ค่าสูงสุด",
+            "withinss": "เสมอกันหลายแบบ ตัดสินด้วย withinss ต่ำสุด",
+            "cut_position": "เสมอกันหลายแบบ ตัดสินด้วยจุดตัดที่อยู่ต่ำกว่า",
+        }.get(rule_result.decided_by, rule_result.decided_by)
+        yield log_event(
+            "DP-CPD · เลือกจำนวนกลุ่ม",
+            "\n".join([
+                *per_n_lines,
+                f"เลือก N = {result.N} (Ω′ สูงสุดในบรรดา N ที่ผ่าน θ ≤ Θ); {tie_text} "
+                f"(การแบ่งที่เสมอ = {rule_result.n_tied})",
+            ]),
+            "formula",
+            trace=RULE_TRACE,
+        )
+        yield log_event(
+            "DP-CPD · วางตัวอักษรเกรด",
+            "\n".join(placement_lines),
+            "formula",
+            trace=RULE_TRACE,
+        )
+        for trace_event in omega_trace_events("DP-CPD", result, RULE_TRACE):
+            yield trace_event
+
+        # Ω′ ties: other partitions, and other gaps for the skipped grades,
+        # reach the same Ω′. DP-CPD's tie order picks one; the rest are shown.
+        tied = await asyncio.to_thread(
+            tied_gradings_payload,
+            rule_result, values_desc, grade_symbols, upper_bound, lower_bound,
+        )
+        if tied is None:
+            tie_detail = "Ω′ = 0: ทุกการแบ่งที่ผ่าน θ ≤ Θ ได้ Ω′ = 0 เท่ากันหมด จึงไม่แสดงรายการ"
+        else:
+            count_text = (
+                f"{tied['n_gradings']:,} แบบ" if tied["complete"]
+                else f"มากกว่า {MAX_TIED_SHOWN:,} แบบ (แสดง {MAX_TIED_SHOWN:,} แบบแรก)"
+            )
+            option_lines = [
+                f"#{grading['option']}{' (แบบที่เลือกใช้)' if grading['chosen'] else ''}: "
+                f"N = {grading['N']}, cuts={tuple(grading['cuts'])}, "
+                f"เว้น {', '.join(grading['skipped_labels']) or 'ไม่มี'}, Ω3 = {grading['omega3']:.4f}"
+                for grading in tied["gradings"][:20]
+            ]
+            if len(tied["gradings"]) > 20:
+                option_lines.append(f"… อีก {len(tied['gradings']) - 20:,} แบบ ดูในหน้าผลลัพธ์")
+            tie_detail = "\n".join([
+                f"การแบ่งที่ได้ Ω′ เท่ากับค่าสูงสุด: {tied['n_partitions']:,} แบบ; "
+                f"รวมตำแหน่งที่เว้นเกรดได้: {count_text}",
+                "ทุกแบบมี Ω′ เท่ากัน ต่างกันที่จุดตัด หรือช่องว่างที่ใช้เว้นเกรด",
+                *option_lines,
+            ])
+        yield log_event("DP-CPD · ทางเลือกที่ Ω′ เท่ากัน", tie_detail, "formula", trace=RULE_TRACE)
+
+        # --- Exhaustive check -------------------------------------------------
+        # Not a second method: it searches the same space as DP-CPD by brute
+        # force and only says whether DP-CPD's Ω′ is confirmed.
         candidate_count = budget["candidate_count"]
-        candidate_text = f"{candidate_count:,} partitions = {budget['candidate_formula']}"
+        candidate_text = f"{candidate_count:,} การแบ่ง = {budget['candidate_formula']}"
         run_exhaustive = budget["mode"] == "auto" or (
             budget["mode"] == "confirm" and force_exhaustive
         )
 
         result_exhaustive = None
+        exhaustive_completed = False
         exhaustive_cancelled = False
         exhaustive_elapsed_ms = 0.0
         if not run_exhaustive:
             reason = (
                 "เกินเพดานที่ระบบยอมให้รัน"
                 if budget["mode"] == "refused"
-                else "ผู้ใช้ไม่ได้ยืนยันให้รัน"
+                else "ผู้ใช้ไม่ได้เลือกให้ตรวจซ้ำ"
             )
             yield log_event(
-                "ข้าม Exhaustive Search",
-                (
-                    f"{candidate_text} ≈ {format_duration(budget['estimated_seconds'])} — {reason}\n"
-                    f"เพดานรันอัตโนมัติ = {EXHAUSTIVE_AUTO_LIMIT:,} partitions, "
-                    f"เพดานเมื่อยืนยัน = {EXHAUSTIVE_CONFIRM_LIMIT:,} partitions"
-                ),
-                "warning",
+                "ไม่ได้ตรวจซ้ำด้วย Exhaustive",
+                f"{candidate_text} ≈ {format_duration(budget['estimated_seconds'])} — {reason}",
             )
         else:
-            exhaustive_level = "warning" if candidate_count > EXHAUSTIVE_AUTO_LIMIT else "running"
             yield log_event(
-                "เริ่ม Exhaustive Search",
+                "ตรวจซ้ำด้วย Exhaustive",
                 (
-                    f"ประเมินครบทุกความเป็นไปได้ {candidate_text}\n"
-                    f"ประมาณการเวลา {format_duration(budget['estimated_seconds'])} "
-                    f"(อัตราอ้างอิง {EXHAUSTIVE_RATE_PER_SEC:,} partitions/วินาที)"
+                    f"ไล่ทุกการแบ่งที่ DP-CPD พิจารณา {candidate_text}\n"
+                    "คะแนนที่เท่ากันอยู่กลุ่มเดียวกัน · นับเฉพาะการแบ่งที่ θ ≤ Θ · "
+                    f"ประมาณการเวลา {format_duration(budget['estimated_seconds'])}"
                 ),
-                exhaustive_level,
+                "running",
             )
             algorithm_started = time.perf_counter()
 
@@ -607,9 +845,8 @@ async def calculation_events(
 
             search_task = asyncio.create_task(
                 asyncio.to_thread(
-                    exhaustive_best_for_k,
+                    exhaustive_cpd,
                     values_desc,
-                    cluster_count,
                     num_labels,
                     upper_bound,
                     lower_bound,
@@ -638,16 +875,16 @@ async def calculation_events(
                         else "กำลังประเมิน"
                     )
                     yield log_event(
-                        "Exhaustive Search กำลังทำงาน",
+                        "Exhaustive กำลังตรวจ",
                         (
-                            f"ตรวจแล้ว {examined:,} / {candidate_count:,} partitions "
-                            f"({examined / candidate_count * 100:.1f}%)\n"
-                            f"อัตราจริง {observed_rate:,.0f} partitions/วินาที · "
+                            f"ตรวจแล้ว {examined:,} / {candidate_count:,} การแบ่ง "
+                            f"({examined / candidate_count * 100:.1f}%) · "
                             f"เหลืออีก {remaining_text}"
                         ),
                         "running",
                     )
                 result_exhaustive = await search_task
+                exhaustive_completed = True
             except SearchCancelled:
                 exhaustive_cancelled = True
             finally:
@@ -660,84 +897,62 @@ async def calculation_events(
                         lambda task: task.cancelled() or task.exception()
                     )
                     print(
-                        f"[CPD] run abandoned; exhaustive search aborted after "
+                        f"[CPD] run abandoned; exhaustive check aborted after "
                         f"{progress['examined']:,} candidates",
                         flush=True,
                     )
 
         if exhaustive_cancelled:
             yield log_event(
-                "Exhaustive Search ถูกยกเลิก",
+                "Exhaustive ถูกยกเลิก",
                 f"หยุดหลังตรวจไปบางส่วนใน {exhaustive_elapsed_ms:,.1f} ms",
                 "warning",
             )
-        if result_exhaustive:
-            methods_evaluated.append(
-                {
-                    "name": "Exhaustive Search (Combinatorial)",
-                    "trace": "Exhaustive",
-                    "res": result_exhaustive,
-                }
+
+        exhaustive_matches: bool | None = None
+        if exhaustive_completed:
+            if result_exhaustive is None:
+                exhaustive_matches = False
+                check_detail = "Exhaustive ไม่พบการแบ่งที่ผ่าน θ ≤ Θ เลย แต่ DP-CPD พบ — ผลไม่สอดคล้องกัน"
+            else:
+                difference = float(result_exhaustive.omega_prime - result.omega_prime)
+                exhaustive_matches = bool(abs(difference) <= VERIFY_TOLERANCE)
+                same_cuts = tuple(result_exhaustive.cuts) == tuple(result.cuts)
+                if exhaustive_matches:
+                    check_detail = (
+                        f"Ω′ ตรงกับ DP-CPD ({result_exhaustive.omega_prime:.6f}) "
+                        + (
+                            "และได้การแบ่งเดียวกัน"
+                            if same_cuts
+                            else f"แต่เป็นการแบ่งอื่นที่ Ω′ เท่ากัน: N = {result_exhaustive.N}, "
+                            f"cuts={result_exhaustive.cuts}"
+                        )
+                    )
+                else:
+                    check_detail = (
+                        f"Ω′ ไม่ตรงกัน: Exhaustive = {result_exhaustive.omega_prime:.6f} "
+                        f"(N = {result_exhaustive.N}, cuts={result_exhaustive.cuts}), "
+                        f"DP-CPD = {result.omega_prime:.6f}, ต่างกัน {difference:+.2e}"
+                    )
+            check_detail += (
+                f"\nตรวจ {candidate_count:,} การแบ่งใน {exhaustive_elapsed_ms:,.1f} ms"
             )
             yield log_event(
-                "Exhaustive Search เสร็จสิ้น",
-                (
-                    f"cuts={result_exhaustive.cuts}, Ω′={result_exhaustive.omega_prime:.4f}, "
-                    f"ตรวจ {candidate_count:,} partitions ใน {exhaustive_elapsed_ms:,.1f} ms"
-                ),
-                "success",
+                "ผลการตรวจซ้ำด้วย Exhaustive",
+                check_detail,
+                "success" if exhaustive_matches else "warning",
             )
-            for trace_event in omega_trace_events(
-                "Exhaustive", result_exhaustive, "Exhaustive",
-            ):
-                yield trace_event
+            if not exhaustive_matches:
+                run_warnings.append({
+                    "level": "warning",
+                    "text": "Exhaustive ให้ผลไม่ตรงกับ DP-CPD ดูรายละเอียดใน execution log",
+                })
 
-        if not methods_evaluated:
-            raise CalculationFlowError(
-                500,
-                bilingual(
-                    "คำนวณ partition ไม่สำเร็จเลยสักวิธี ตรวจสอบว่าข้อมูลมีคะแนน "
-                    "ที่ไม่ซ้ำกันมากพอสำหรับจำนวนเกรดที่ระบุ",
-                    "Failed to calculate CPD partitions with any method.",
-                ),
-            )
-
-        methods_evaluated.sort(
-            key=lambda method: method["res"].omega_prime,
-            reverse=True,
-        )
-        best_match = methods_evaluated[0]
-        result = best_match["res"]
-        method_name = best_match["name"]
-        yield log_event(
-            "เลือกผลลัพธ์ที่ดีที่สุด",
-            f"{method_name} ชนะด้วย Ω′={result.omega_prime:.4f}; cuts={result.cuts}",
-            "success",
-        )
-
-        labeled, assigned_symbols = assign_labels(
-            values_desc,
-            result.cuts,
-            grade_symbols,
-        )
-        # Build each cluster from its own contiguous span, not by matching on the
-        # symbol string: two clusters can legitimately carry the same text and a
-        # string match would count every record twice.
-        cut_positions = [0, *sorted(int(cut) for cut in result.cuts), len(values_desc)]
-        clusters = []
-        for index, symbol in enumerate(assigned_symbols):
-            segment = values_desc[cut_positions[index]:cut_positions[index + 1]]
-            if len(segment) == 0:
-                continue
-            clusters.append(
-                {
-                    "grade": symbol,
-                    "min": float(segment.min()),
-                    "max": float(segment.max()),
-                    "amount": int(len(segment)),
-                }
-            )
-
+        labeled = list(zip(values_desc.tolist(), rule_result.score_labels))
+        clusters = [
+            {key: row[key] for key in ("grade", "min", "max", "amount")}
+            for row in grade_rows if not row["skipped"]
+        ]
         labeled_records = [
             {"score": float(score), "label": grade} for score, grade in labeled
         ]
@@ -745,34 +960,10 @@ async def calculation_events(
             f"{cluster['grade']}={cluster['amount']} คน ({cluster['min']:g}–{cluster['max']:g})"
             for cluster in clusters
         )
+        if skipped_labels:
+            cluster_summary += f"; เกรดที่เว้น: {', '.join(skipped_labels)}"
         yield log_event("กำหนด label ให้แต่ละกลุ่ม", cluster_summary, "success")
 
-        # Every field the comparison row renders — Ω′ alone is not a comparison.
-        best_omega = methods_evaluated[0]["res"].omega_prime
-        method_scores = [
-            {
-                "name": method["name"],
-                "trace": method["trace"],
-                "rank": index + 1,
-                "omega_prime": round(method["res"].omega_prime, 4),
-                "omega1": round(method["res"].omega1, 4),
-                "omega2": round(method["res"].omega2, 4),
-                "omega3": round(method["res"].omega3, 4),
-                "sigma": round(method["res"].sigma, 4),
-                "cluster_count": method["res"].N,
-                "cuts": [int(cut) for cut in method["res"].cuts],
-                "delta": round(method["res"].omega_prime - best_omega, 4),
-                # Fraction of the best score, for the bar. Undefined when the
-                # best is 0 — which happens for real (a DP-only run on tc1) —
-                # so the client renders no bars at all in that case.
-                "share": (
-                    round(method["res"].omega_prime / best_omega, 6)
-                    if best_omega > 0
-                    else None
-                ),
-            }
-            for index, method in enumerate(methods_evaluated)
-        ]
         total_elapsed_ms = (time.perf_counter() - started_at) * 1000
         if result.N < 3:
             run_warnings.append({
@@ -790,10 +981,18 @@ async def calculation_events(
             "omega3": round(result.omega3, 4),
             "sigma": round(result.sigma, 4),
             "clusters": clusters,
+            # Every grade in label order; a skipped grade carries the gap it
+            # was placed at instead of a score range.
+            "grade_rows": grade_rows,
+            "skipped_labels": skipped_labels,
+            # Every grading with the same best Ω′, the one used first; None
+            # when Ω′ = 0.
+            "tied": tied,
+            "label_rule": "omega_ckmeans",
             "labeled_records": labeled_records,
             "n": len(values_desc),
-            "method_name": method_name,
-            "method_scores": method_scores,
+            "method_name": RULE_METHOD_NAME,
+            "trace": RULE_TRACE,
             "warnings": run_warnings,
             # Run context: what produced these numbers, so the results screen
             # and the exported file can both answer "which run was this?".
@@ -806,11 +1005,18 @@ async def calculation_events(
             "cuts": [int(cut) for cut in result.cuts],
             "removed_rows": int(removed_count),
             "elapsed_ms": round(total_elapsed_ms, 1),
+            # The brute-force check of DP-CPD's Ω′, not a competing method.
             "exhaustive": {
-                "ran": bool(result_exhaustive),
+                "ran": exhaustive_completed,
                 "cancelled": exhaustive_cancelled,
+                "matches": exhaustive_matches,
+                "omega_prime": (
+                    round(result_exhaustive.omega_prime, 4) if result_exhaustive else None
+                ),
                 "candidate_count": candidate_count,
                 "candidate_formula": budget["candidate_formula"],
+                "estimated_text": format_duration(budget["estimated_seconds"]),
+                "elapsed_ms": round(exhaustive_elapsed_ms, 1),
                 "mode": budget["mode"],
             },
         }
@@ -853,12 +1059,12 @@ async def preflight(
         score_column, column_strategy = select_score_column(df)
         values_desc, removed_count = extract_scores(df, score_column)
         grade_symbols = parse_labels(labels)
-        check_label_budget(len(values_desc), len(grade_symbols))
+        check_gradable(values_desc, len(grade_symbols))
     except CalculationFlowError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
 
     num_labels = len(grade_symbols)
-    budget = exhaustive_budget(len(values_desc), num_labels)
+    budget = exhaustive_budget(values_desc, num_labels)
     return {
         "ok": True,
         "file_type": file_type,
@@ -876,9 +1082,7 @@ async def preflight(
             **budget,
             "estimated_text": format_duration(budget["estimated_seconds"]),
         },
-        "warnings": data_warnings(
-            len(values_desc), num_labels, removed_count, budget, force_exhaustive=True,
-        ),
+        "warnings": data_warnings(len(values_desc), num_labels, removed_count),
     }
 
 
@@ -930,11 +1134,6 @@ async def calculate_cpd_stream(
 # Export — the run has to leave the screen as a file
 # ---------------------------------------------------------------------------
 
-class ExportMethodScore(BaseModel):
-    name: str
-    omega_prime: float
-
-
 class ExportCluster(BaseModel):
     grade: str
     min: float
@@ -947,6 +1146,23 @@ class ExportRecord(BaseModel):
     label: str
 
 
+class ExportTieRow(BaseModel):
+    grade: str
+    skipped: bool
+    min: float | None = None
+    max: float | None = None
+    amount: int = 0
+
+
+class ExportTie(BaseModel):
+    option: int
+    chosen: bool
+    N: int
+    omega_prime: float
+    omega3: float
+    rows: list[ExportTieRow] = Field(default_factory=list)
+
+
 class ExportManifest(BaseModel):
     source_filename: str = ""
     score_column: str = ""
@@ -956,6 +1172,8 @@ class ExportManifest(BaseModel):
     n: int = 0
     removed_rows: int = 0
     cluster_count: int = 0
+    skipped_labels: list[str] = Field(default_factory=list)
+    label_rule: str = ""
     method_name: str = ""
     omega_prime: float = 0.0
     omega1: float = 0.0
@@ -966,7 +1184,12 @@ class ExportManifest(BaseModel):
     elapsed_ms: float = 0.0
     exhaustive_ran: bool = False
     exhaustive_candidates: int = 0
-    method_scores: list[ExportMethodScore] = Field(default_factory=list)
+    exhaustive_matches: bool | None = None
+    exhaustive_omega_prime: float | None = None
+    # Which of the gradings with the same best Ω′ this file holds (1 = DP-CPD's
+    # tie order), and how many there are.
+    tie_option: int = 1
+    tie_options: int = 1
     warnings: list[str] = Field(default_factory=list)
 
 
@@ -975,6 +1198,7 @@ class ExportRequest(BaseModel):
     manifest: ExportManifest
     clusters: list[ExportCluster] = Field(default_factory=list)
     records: list[ExportRecord] = Field(default_factory=list)
+    ties: list[ExportTie] = Field(default_factory=list)
 
 
 # A leading =, +, -, or @ turns a spreadsheet cell into a formula. Grade symbols
@@ -1012,7 +1236,9 @@ def export_frames(payload: ExportRequest, stamp: str) -> dict[str, pd.DataFrame]
         ("n", manifest.n),
         ("removed_rows", manifest.removed_rows),
         ("clusters_N", manifest.cluster_count),
-        ("winning_method", manifest.method_name),
+        ("skipped_labels", ", ".join(manifest.skipped_labels)),
+        ("label_rule", manifest.label_rule),
+        ("grading_method", manifest.method_name),
         ("omega_prime", manifest.omega_prime),
         ("omega1", manifest.omega1),
         ("omega2", manifest.omega2),
@@ -1022,13 +1248,15 @@ def export_frames(payload: ExportRequest, stamp: str) -> dict[str, pd.DataFrame]
         ("elapsed_ms", manifest.elapsed_ms),
         ("exhaustive_ran", manifest.exhaustive_ran),
         ("exhaustive_candidates", manifest.exhaustive_candidates),
+        ("exhaustive_omega_prime", manifest.exhaustive_omega_prime),
+        ("exhaustive_matches_dp_cpd", manifest.exhaustive_matches),
+        ("tie_option", manifest.tie_option),
+        ("tie_options", manifest.tie_options),
     ]
-    for score in manifest.method_scores:
-        manifest_rows.append((f"omega_prime[{score.name}]", score.omega_prime))
     for index, warning in enumerate(manifest.warnings, start=1):
         manifest_rows.append((f"warning_{index}", warning))
 
-    return {
+    frames = {
         "Manifest": pd.DataFrame(
             [{"field": key, "value": safe_cell(value)} for key, value in manifest_rows]
         ),
@@ -1050,6 +1278,26 @@ def export_frames(payload: ExportRequest, stamp: str) -> dict[str, pd.DataFrame]
             ]
         ),
     }
+    if len(payload.ties) > 1:
+        # One row per grading with the same best Ω′, one column per grade.
+        frames["Ties"] = pd.DataFrame([
+            {
+                "option": tie.option,
+                "used": tie.chosen,
+                "N": tie.N,
+                "omega_prime": tie.omega_prime,
+                "omega3": tie.omega3,
+                **{
+                    safe_cell(row.grade): (
+                        "skipped" if row.skipped
+                        else f"{row.min:g}–{row.max:g} ({row.amount})"
+                    )
+                    for row in tie.rows
+                },
+            }
+            for tie in payload.ties
+        ])
+    return frames
 
 
 @app.post("/api/export")

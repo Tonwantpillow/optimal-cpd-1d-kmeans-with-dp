@@ -56,6 +56,7 @@ from __future__ import annotations
 
 import time
 from itertools import combinations
+from math import comb
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -218,6 +219,45 @@ def exhaustive_best_for_k(values_desc, k, num_labels, U, L, ddof=1, monitor=None
         if monitor is not None and examined % MONITOR_INTERVAL == 0:
             if not monitor(examined):
                 raise SearchCancelled(f"exhaustive search aborted after {examined:,} candidates")
+    return best
+
+
+def cpd_cut_positions(values_desc):
+    """Positions where a cut may go without splitting equal scores."""
+    v = np.asarray(values_desc, dtype=float)
+    return [i for i in range(1, len(v)) if v[i - 1] != v[i]]
+
+
+def exhaustive_cpd_count(values_desc, num_labels):
+    """Number of CPDs `exhaustive_cpd` examines: Σ C(n′−1, K−1), K = 1..min(|L|, n′)."""
+    n_distinct = len(cpd_cut_positions(values_desc)) + 1
+    return sum(comb(n_distinct - 1, k - 1) for k in range(1, min(num_labels, n_distinct) + 1))
+
+
+def exhaustive_cpd(values_desc, num_labels, U, L, ddof=1, monitor=None):
+    """Best Ω′ over every CPD the DP-CPD problem admits, by brute force.
+
+    The same search space as DP-CPD: every number of groups K = 1..min(|L|, n′),
+    equal scores never in different groups, and only CPDs with θ <= Θ (a
+    qualifying gap for every unused grade). Independent of omega_ckmeans, so
+    the two agreeing is a check, not a tautology. Ω′ is compared as floats.
+
+    Returns the best CPDResult, or None when no CPD satisfies θ <= Θ.
+    `monitor` is called as in `exhaustive_best_for_k`.
+    """
+    positions = cpd_cut_positions(values_desc)
+    n_distinct = len(positions) + 1
+    best = None
+    examined = 0
+    for k in range(1, min(num_labels, n_distinct) + 1):
+        for cuts in combinations(positions, k - 1):
+            res = calculate_omega_prime(values_desc, cuts, num_labels, U, L, ddof, True)
+            if res.theta <= res.Theta and (best is None or res.omega_prime > best.omega_prime):
+                best = res
+            examined += 1
+            if monitor is not None and examined % MONITOR_INTERVAL == 0:
+                if not monitor(examined):
+                    raise SearchCancelled(f"exhaustive search aborted after {examined:,} candidates")
     return best
 
 

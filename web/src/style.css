@@ -25,6 +25,10 @@
   --accent-line: #a3dfc4;
   --accent-soft: #f2fbf7;
   --accent-tint: #e8f7f0;
+  /* A grade left unused. Dark orange on light orange keeps ~6:1 contrast. */
+  --skip-ink: #9a4a00;
+  --skip-bg: #fff3e5;
+  --skip-edge: #f08a24;
 
   /* Match the macOS Terminal "Basic" profile: SF Mono for terminal glyphs,
      then Apple's Thai face when SF Mono does not contain the codepoint. */
@@ -38,8 +42,6 @@
 /* Every figure that gets compared column-to-column. Proportional digits drift
    the decimal point by up to 10.8px across realistic Ω′ values, which makes a
    column of scores unscannable. */
-.method-table td,
-.method-table th,
 .modern-table td,
 .score-value,
 .factor-value,
@@ -53,9 +55,7 @@
 .factor-value,
 .meta-info,
 .run-context dd,
-.field-hint-metric,
-.method-omega,
-.method-delta {
+.field-hint-metric {
   font-family: var(--font-terminal);
 }
 
@@ -131,73 +131,178 @@ label {
   color: #111111;
 }
 
-.help-details {
-  margin-bottom: 15px;
-  background-color: #f9f9f9;
-  border: 1px solid #eeeeee;
-  border-radius: 4px;
-}
-
-.help-details summary {
-  padding: 10px 15px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--accent);
-  cursor: pointer;
-  list-style: none;
-}
-
-.help-details summary::-webkit-details-marker {
-  display: none;
-}
-
-.help-details summary::before {
-  content: "▶";
-  display: inline-block;
-  margin-right: 8px;
-  font-size: 10px;
-  transition: transform 0.2s;
-}
-
-.help-details[open] summary::before {
-  transform: rotate(90deg);
-}
-
-.help-content {
-  padding: 0 15px 15px 15px;
-  font-size: 13px;
-  color: #555555;
-  line-height: 1.5;
-}
-
-.help-content p {
-  margin-top: 0;
-  margin-bottom: 10px;
-}
-
-.help-content code {
-  background-color: #eeeeee;
-  padding: 2px 4px;
-  border-radius: 3px;
-  font-family: var(--font-terminal);
-}
-
 .example-table {
   width: 100%;
   border-collapse: collapse;
-  margin-top: 10px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .example-table th, .example-table td {
-  border: 1px solid #dddddd;
-  padding: 6px 10px;
+  border-bottom: 1px solid var(--rule-soft);
+  padding: 7px 12px;
   text-align: left;
 }
 
 .example-table th {
-  background-color: #f0f0f0;
-  color: #333333;
+  position: sticky;
+  top: 0;
+  background-color: #f6f7f9;
+  color: var(--ink-2);
+  font-family: var(--font-terminal);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* score is the column the system reads; right-align it like every other
+   column of compared figures in the app. */
+.example-table th:last-child,
+.example-table td:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------------------------------------------------------------------------
+   Sample file dialog
+   --------------------------------------------------------------------------- */
+
+.sample-trigger {
+  order: 2;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: calc(-1 * var(--sp-2)) 0 var(--sp-4);
+  padding: var(--sp-1) 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.sample-trigger:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sample-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.sample-dialog {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  box-shadow: 0 24px 64px rgba(24, 38, 54, 0.22);
+  color: var(--ink);
+}
+
+.sample-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.sample-dialog::backdrop {
+  background: rgba(17, 24, 32, 0.42);
+}
+
+.sample-dialog-header,
+.sample-dialog-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-6);
+}
+
+.sample-dialog-header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.sample-dialog-header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+/* The shared close button is tuned for the dark log panel. */
+.sample-dialog .log-close-button {
+  color: var(--ink-3);
+}
+
+.sample-dialog .log-close-button:hover {
+  background-color: #f2f4f7;
+  color: var(--ink);
+}
+
+.sample-dialog-body {
+  overflow-y: auto;
+  padding: var(--sp-4) var(--sp-6);
+}
+
+.sample-rules {
+  margin: 0 0 var(--sp-6);
+  padding-left: var(--sp-5);
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.sample-rules li + li {
+  margin-top: var(--sp-1);
+}
+
+.sample-rules code,
+.sample-preview-caption code {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background-color: #eef0f3;
+  font-family: var(--font-terminal);
+  font-size: 12.5px;
+}
+
+.sample-preview-caption {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 var(--sp-2);
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.sample-table-wrap {
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+
+.sample-dialog-footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--rule-soft);
+}
+
+.sample-dialog-footer .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: auto;
+  margin-top: 0;
+}
+
+@media (max-width: 520px) {
+  .sample-dialog-footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .sample-dialog-footer .btn-primary {
+    justify-content: center;
+  }
 }
 
 input[type="text"] {
@@ -243,22 +348,6 @@ input[type="text"]:focus {
   color: #59636e;
   font-size: 13px;
   line-height: 1.6;
-}
-
-.upload-help {
-  align-self: flex-start;
-  margin: 0 0 20px;
-  background: transparent;
-  border-color: transparent;
-}
-
-.upload-help summary {
-  padding: 6px 0;
-}
-
-.upload-help .help-content {
-  max-width: 70ch;
-  padding: 8px 0 0;
 }
 
 .file-drop-area {
@@ -445,135 +534,15 @@ input[type="file"] {
    Zone A — the verdict
    --------------------------------------------------------------------------- */
 
-.methods-container {
-  /* The drawer halves the content column without changing the viewport, so the
-     comparison sizes against its own container, not the window. */
-  container-type: inline-size;
-  container-name: verdict;
+.verdict {
   margin: 0 0 var(--sp-12);
 }
 
-.section-head {
-  margin-bottom: var(--sp-3);
-}
-
-.section-head h3,
 .provenance h3 {
   margin: 0;
   color: var(--ink);
   font-size: 16px;
   font-weight: 600;
-}
-
-.methods-subnote {
-  margin: var(--sp-1) 0 0;
-  color: var(--ink-3);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.method-table {
-  width: 100%;
-  border-collapse: collapse;
-  /* Fixed so a long method name cannot move the numeric columns between runs —
-     the researcher compares screenshots across label budgets. */
-  table-layout: fixed;
-}
-
-.method-table th {
-  padding: 0 0 var(--sp-2);
-  border-bottom: 1px solid var(--rule);
-  color: var(--ink-3);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.method-table .col-rank { width: 2.5rem; text-align: right; }
-.method-table .col-name { width: auto; }
-.method-table .col-omega { width: 6.5rem; text-align: right; }
-.method-table .col-delta { width: 7.5rem; text-align: right; }
-.method-table .col-bar { width: 7.5rem; }
-.method-table .col-trace { width: 5.5rem; }
-
-.method-table td {
-  padding: var(--sp-3) 0;
-  border-bottom: 1px solid var(--rule-soft);
-  vertical-align: middle;
-}
-
-.method-table th + th,
-.method-table td + td {
-  padding-left: var(--sp-4);
-}
-
-.method-table tbody tr:last-child td {
-  border-bottom: 0;
-}
-
-.method-rank {
-  color: var(--ink-3);
-  font-size: 12px;
-  font-weight: 600;
-  text-align: right;
-}
-
-.method-name {
-  color: var(--ink-2);
-  font-size: 15px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.method-omega {
-  color: var(--ink-2);
-  font-size: 20px;
-  font-weight: 600;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.method-delta {
-  color: var(--ink-3);
-  font-size: 13px;
-  font-weight: 500;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.method-bar {
-  height: 6px;
-  border-radius: 3px;
-  background-color: #ebebeb;
-  overflow: hidden;
-}
-
-.method-bar span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background-color: var(--accent-line);
-}
-
-/* The winner is carried by fill, weight, and colour — no accent rule needed. */
-.method-table tr[data-winner="true"] td {
-  background-color: var(--accent-soft);
-}
-
-.method-table tr[data-winner="true"] .method-rank,
-.method-table tr[data-winner="true"] .method-omega {
-  color: var(--accent);
-}
-
-.method-table tr[data-winner="true"] .method-name {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.method-table tr[data-winner="true"] .method-bar span {
-  background-color: var(--accent);
 }
 
 .trace-link {
@@ -602,14 +571,7 @@ input[type="file"] {
   }
 }
 
-.method-note {
-  margin: var(--sp-3) 0 0;
-  color: var(--ink-3);
-  font-size: 12px;
-  line-height: 1.55;
-}
-
-/* The winner's Ω′ and the factors that produced it. One zero factor
+/* DP-CPD's Ω′ and the factors that produced it. One zero factor
    annihilates the product, so the multiplication is shown, not just the
    result. */
 .score-display {
@@ -618,7 +580,6 @@ input[type="file"] {
   justify-content: space-between;
   align-items: center;
   gap: var(--sp-4);
-  margin-top: var(--sp-4);
   padding: var(--sp-4);
   border: 1px solid var(--rule);
   border-radius: 4px;
@@ -643,6 +604,33 @@ input[type="file"] {
   font-size: 32px;
   font-weight: 600;
   line-height: 1.05;
+}
+
+.score-meta {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+/* The Exhaustive check is small print under the verdict, not a second
+   option: one muted line, same weight as a caption. */
+.verdict-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-2);
+}
+
+.verify-note {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.verify-note[data-state="mismatch"] {
+  color: #a2191f;
 }
 
 .score-factors {
@@ -699,62 +687,6 @@ input[type="file"] {
   margin-top: var(--sp-8);
   padding-top: var(--sp-4);
   border-top: 1px solid var(--rule-soft);
-}
-
-/* The six columns need ~550px before the name column starts shredding words.
-   Below that — which includes the drawer-open state at any desktop width, the
-   default after a run — each method becomes two rows instead. */
-@container verdict (max-width: 800px) {
-  .method-table,
-  .method-table thead,
-  .method-table tbody,
-  .method-table tr,
-  .method-table td {
-    display: block;
-  }
-
-  .method-table thead {
-    display: none;
-  }
-
-  .method-table tbody tr {
-    display: grid;
-    grid-template-columns: 2rem minmax(0, 1fr) max-content;
-    column-gap: var(--sp-3);
-    row-gap: var(--sp-2);
-    align-items: baseline;
-    padding: var(--sp-3) 0;
-    border-bottom: 1px solid var(--rule-soft);
-  }
-
-  .method-table tbody tr:last-child {
-    border-bottom: 0;
-  }
-
-  .method-table td,
-  .method-table td + td {
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-
-  .method-table tr[data-winner="true"] {
-    padding: var(--sp-3);
-    margin: 0 calc(-1 * var(--sp-3));
-    border-radius: 4px;
-    background-color: var(--accent-soft);
-  }
-
-  .method-table tr[data-winner="true"] td {
-    background: none;
-  }
-
-  .method-table td.method-rank { grid-column: 1; grid-row: 1; }
-  .method-table td.method-name { grid-column: 2; grid-row: 1; }
-  .method-table td.method-omega { grid-column: 3; grid-row: 1; }
-  .method-table td.method-bar-cell { grid-column: 2; grid-row: 2; align-self: center; }
-  .method-table td.method-delta { grid-column: 3; grid-row: 2; }
-  .method-table td.method-trace { grid-column: 2 / -1; grid-row: 3; }
 }
 
 .tabs-container {
@@ -874,18 +806,6 @@ input[type="file"] {
 .error-text {
   margin: 0;
   line-height: 1.55;
-}
-
-.method-badge {
-  align-self: flex-start;
-  max-width: 100%;
-  padding: var(--sp-1) var(--sp-2);
-  border: 1px solid #dddddd;
-  border-radius: 4px;
-  background-color: #f4f4f4;
-  color: var(--ink-2);
-  font-size: 12px;
-  overflow-wrap: anywhere;
 }
 
 /* ---------------------------------------------------------------------------
@@ -1025,48 +945,29 @@ input[type="text"]:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* The optional Exhaustive check of DP-CPD: small print, never styled like a
+   choice of method. */
 .preflight-cost {
   margin: 12px 0 0;
-  padding: 10px 12px;
-  border: 1px solid #d7d7d7;
-  border-radius: 4px;
-  background-color: #ffffff;
-  color: #3c4650;
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.preflight-cost[data-mode="confirm"] {
-  border-color: #e5c05a;
-  background-color: #fff9e6;
-  color: #6b4e00;
-}
-
-.preflight-cost[data-mode="refused"] {
-  border-color: #ffb3b8;
-  background-color: #fff1f1;
-  color: #a2191f;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .preflight-confirm {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 6px;
   margin: 12px 0 0;
-  padding: 10px 12px;
-  border: 1px solid #e5c05a;
-  border-radius: 4px;
-  background-color: #fff9e6;
-  color: #6b4e00;
-  font-size: 13px;
-  font-weight: 500;
+  color: var(--ink-3);
+  font-size: 12px;
   line-height: 1.5;
   cursor: pointer;
 }
 
 .preflight-confirm input {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   margin: 2px 0 0;
   accent-color: var(--accent);
   cursor: pointer;
@@ -1185,7 +1086,8 @@ input[type="text"]:focus-visible {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  justify-content: flex-end;
+  justify-content: center;
+  margin-top: var(--sp-4);
 }
 
 .result-actions .btn-primary,
@@ -1208,7 +1110,8 @@ input[type="text"]:focus-visible {
 }
 
 .export-status {
-  margin: 0 0 16px;
+  margin: var(--sp-3) 0 0;
+  text-align: center;
   padding: 10px 12px;
   border: 1px solid #d7d7d7;
   border-radius: 4px;
@@ -1720,7 +1623,6 @@ body.log-panel-open .execution-log-panel {
 
   .result-actions {
     width: 100%;
-    justify-content: flex-start;
   }
 
   /* Thumb-sized targets: these four sit side by side on a 390px row. */
@@ -1792,4 +1694,100 @@ body.log-panel-open .execution-log-panel {
   .run-setup {
     animation: none;
   }
+}
+
+/* Pager for the gradings with the same Ω′, under the result table. Quiet
+   controls: the table above is the content, the pager only switches it. */
+.tie-pager {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--rule-soft);
+}
+
+.tie-pager-note {
+  margin: 0;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.tie-pager-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+.pager-pages {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pager-step,
+.pager-page {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background-color: #ffffff;
+  color: var(--ink-2);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.pager-step:hover:not(:disabled),
+.pager-page:hover:not([aria-current="page"]) {
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
+.pager-step:disabled {
+  color: #b8bec4;
+  cursor: default;
+}
+
+.pager-page[aria-current="page"] {
+  border-color: var(--accent);
+  background-color: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
+  cursor: default;
+}
+
+.pager-gap {
+  min-width: 16px;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+@media (pointer: coarse) {
+  .pager-step,
+  .pager-page {
+    min-width: 44px;
+    height: 44px;
+  }
+}
+
+/* A grade left unused: it has a gap, not a score range. */
+.modern-table tr.grade-row-skipped td {
+  color: var(--skip-ink);
+  font-style: italic;
+  background-color: var(--skip-bg);
+}
+
+.modern-table tr.grade-row-skipped td:first-child {
+  box-shadow: inset 3px 0 0 var(--skip-edge);
 }

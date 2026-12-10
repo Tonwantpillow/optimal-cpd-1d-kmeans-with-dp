@@ -23,27 +23,64 @@ interface CalculationErrorEvent {
   elapsed_ms: number
 }
 
-interface MethodScore {
-  name: string
-  trace: string
-  rank: number
-  omega_prime: number
-  omega1: number
-  omega2: number
-  omega3: number
-  sigma: number
-  cluster_count: number
-  cuts: number[]
-  delta: number
-  /** null when the best Ω′ is 0 — no meaningful ratio exists. */
-  share: number | null
-}
-
 interface ClusterResult {
   grade: string
   min: number
   max: number
   amount: number
+}
+
+/** One row per grade in label order; a skipped grade carries its gap instead. */
+type GradeRow =
+  | { grade: string; skipped: false; min: number; max: number; amount: number }
+  | {
+      grade: string
+      skipped: true
+      gap_high: number
+      gap_low: number
+      gap_name: string
+      amount: 0
+    }
+
+/** One grading with the same best Ω′ as the one used. */
+interface TiedGrading {
+  option: number
+  /** The grading DP-CPD's tie order picks, which grades the scores. */
+  chosen: boolean
+  N: number
+  omega_prime: number
+  omega1: number
+  omega2: number
+  omega3: number
+  sigma: number
+  cuts: number[]
+  skipped_labels: string[]
+  rows: GradeRow[]
+}
+
+/** What the result tables, the factors and the export show: one grading. */
+interface GradingView {
+  /** 1-based; 1 is DP-CPD's tie order. */
+  option: number
+  count: number
+  omega1: number
+  omega2: number
+  omega3: number
+  sigma: number
+  N: number
+  cuts: number[]
+  skipped: string[]
+  rows: GradeRow[]
+  clusters: ClusterResult[]
+  records: LabeledRecord[]
+}
+
+interface TiedGradings {
+  n_partitions: number
+  /** null when there are more than the page is sent. */
+  n_gradings: number | null
+  complete: boolean
+  gradings: TiedGrading[]
 }
 
 interface LabeledRecord {
@@ -56,11 +93,17 @@ interface RunNotice {
   text: string
 }
 
+/** The brute-force check of DP-CPD's Ω′ — not a method of its own. */
 interface ExhaustiveInfo {
   ran: boolean
   cancelled: boolean
+  /** null when the check did not run to the end. */
+  matches: boolean | null
+  omega_prime: number | null
   candidate_count: number
   candidate_formula: string
+  estimated_text: string
+  elapsed_ms: number
   mode: 'auto' | 'confirm' | 'refused'
 }
 
@@ -71,10 +114,16 @@ interface CalculationResult {
   omega3: number
   sigma: number
   clusters: ClusterResult[]
+  grade_rows: GradeRow[]
+  skipped_labels: string[]
+  /** null when Ω′ = 0, where every allowed partition ties. */
+  tied: TiedGradings | null
+  label_rule: string
   labeled_records: LabeledRecord[]
   n: number
   method_name: string
-  method_scores: MethodScore[]
+  /** Log entries of DP-CPD carry this tag. */
+  trace: string
   warnings: RunNotice[]
   source_filename: string
   score_column: string
@@ -156,7 +205,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const resultHeading = document.getElementById('resultHeading') as HTMLElement
   const runContext = document.getElementById('runContext') as HTMLElement
   const resultNotices = document.getElementById('resultNotices') as HTMLUListElement
-  const methodsSubnote = document.getElementById('methodsSubnote') as HTMLElement
+  const scoreMeta = document.getElementById('scoreMeta') as HTMLElement
+  const verifyNote = document.getElementById('verifyNote') as HTMLElement
+  const traceLink = document.getElementById('traceLink') as HTMLButtonElement
+  const tiePager = document.getElementById('tiePager') as HTMLElement
+  const tiePagerNote = document.getElementById('tiePagerNote') as HTMLElement
+  const tiePages = document.getElementById('tiePages') as HTMLOListElement
+  const tiePrev = document.getElementById('tiePrev') as HTMLButtonElement
+  const tieNext = document.getElementById('tieNext') as HTMLButtonElement
   const exportStatus = document.getElementById('exportStatus') as HTMLElement
   const exportXlsxBtn = document.getElementById('exportXlsxBtn') as HTMLButtonElement
   const exportCsvBtn = document.getElementById('exportCsvBtn') as HTMLButtonElement
@@ -181,6 +237,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let preflightData: PreflightResponse | null = null
   let preflightToken = 0
   let latestResult: CalculationResult | null = null
+  let currentView: GradingView | null = null
 
   const DEFAULT_FILE_ACTION = 'เลือกไฟล์'
   const DEFAULT_FILE_MSG = 'หรือลากไฟล์มาวางที่นี่'
@@ -265,15 +322,14 @@ document.addEventListener('DOMContentLoaded', () => {
     labelsInput.setAttribute('aria-invalid', String(Boolean(error)))
     labelsNote.textContent = symbols.length < 3
       ? 'N < 3 ทำให้ Ω2 = 1 โดยนิยาม — ค่า Ω′ จะสูงเกินจริง'
-      : 'จำนวนเกรดคงที่ ระบบจะไม่ลดให้เอง'
+      : 'ใช้ได้ไม่เกิน |L| เกรด · เว้นได้เมื่อ θ ≤ Θ'
     labelsNote.dataset.tone = symbols.length < 3 ? 'warning' : 'muted'
     return !error
   }
 
   // --- Preflight ------------------------------------------------------------
-  // Quote n, the chosen column, and the exhaustive candidate count before the
-  // user commits. C(n-1,k-1) grows fast enough that discovering the cost by
-  // waiting is not an option.
+  // Quote n and the chosen column before the user commits, and, in small
+  // print, what the optional Exhaustive check of DP-CPD would cost.
   async function runPreflight() {
     const token = ++preflightToken
     const selectedFile = fileInput.files?.[0]
@@ -335,25 +391,17 @@ document.addEventListener('DOMContentLoaded', () => {
         ['label budget', `|L| = ${data.label_budget}`],
       ])
 
-      const { candidate_count, candidate_formula, estimated_text, mode } = data.exhaustive
-      preflightCost.classList.remove('hidden')
-      preflightCost.dataset.mode = mode
-      if (mode === 'refused') {
-        preflightCost.textContent =
-          `Exhaustive ต้องประเมิน ${candidate_count.toLocaleString()} partitions `
-          + `(${candidate_formula}) ≈ ${estimated_text} — เกินเพดาน จะรันเฉพาะ DP `
-          + 'ผลรอบนี้จึงไม่มี ground truth ยืนยัน'
-      } else if (mode === 'confirm') {
-        preflightCost.textContent =
-          `Exhaustive ต้องประเมิน ${candidate_count.toLocaleString()} partitions `
-          + `(${candidate_formula}) ≈ ${estimated_text}`
+      const { candidate_count, estimated_text, mode } = data.exhaustive
+      const count = `${candidate_count.toLocaleString()} การแบ่ง`
+      if (mode === 'confirm') {
         preflightConfirm.classList.remove('hidden')
         forceExhaustiveText.textContent =
-          `รัน Exhaustive ด้วย (ใช้เวลา ${estimated_text} · ยกเลิกกลางคันได้)`
+          `ตรวจซ้ำด้วย Exhaustive ด้วย (${count} ≈ ${estimated_text})`
       } else {
-        preflightCost.textContent =
-          `Exhaustive: ${candidate_count.toLocaleString()} partitions `
-          + `(${candidate_formula}) ≈ ${estimated_text}`
+        preflightCost.classList.remove('hidden')
+        preflightCost.textContent = mode === 'refused'
+          ? `ข้อมูลใหญ่เกินกว่าจะตรวจซ้ำด้วย Exhaustive (${count})`
+          : `ตรวจซ้ำด้วย Exhaustive อัตโนมัติ (${count} ≈ ${estimated_text})`
       }
 
       renderNotices(preflightNotices, data.warnings)
@@ -557,6 +605,73 @@ document.addEventListener('DOMContentLoaded', () => {
     fileInput.dispatchEvent(new Event('change'))
   })
 
+  // One list feeds both the preview table and the downloaded file, so what
+  // the dialog shows is exactly what the user gets. 20 rows clears the
+  // default 8-grade budget with room to spare.
+  const SAMPLE_FILENAME = 'cpd-sample-scores.csv'
+  const SAMPLE_ROWS: [string, string, number][] = [
+    ['6610001', 'กมล ศรีสุข', 91.5],
+    ['6610002', 'ขวัญใจ ทองดี', 88.0],
+    ['6610003', 'จิราพร แก้วมณี', 86.25],
+    ['6610004', 'ชยพล วงศ์ใหญ่', 82.0],
+    ['6610005', 'ณัฐวุฒิ บุญมา', 79.5],
+    ['6610006', 'ดวงใจ รักเรียน', 77.0],
+    ['6610007', 'ธนกร สายสุวรรณ', 74.75],
+    ['6610008', 'นภัสสร มีสุข', 73.0],
+    ['6610009', 'ปกรณ์ จันทร์เพ็ญ', 69.5],
+    ['6610010', 'พิมพ์ชนก ใจงาม', 68.0],
+    ['6610011', 'ภาณุ เพชรรัตน์', 65.25],
+    ['6610012', 'มณีรัตน์ สมบูรณ์', 62.0],
+    ['6610013', 'ยศพล ศักดิ์ดี', 60.5],
+    ['6610014', 'รัชนี พรหมมา', 57.0],
+    ['6610015', 'วรเมธ อินทร์แก้ว', 55.75],
+    ['6610016', 'ศิริพร ทองคำ', 52.0],
+    ['6610017', 'สุรเชษฐ์ นาคสวัสดิ์', 48.5],
+    ['6610018', 'อรอุมา ชัยมงคล', 45.0],
+    ['6610019', 'อนุชา ปัญญาดี', 39.25],
+    ['6610020', 'เอื้อมพร สุขเจริญ', 31.0],
+  ]
+
+  const sampleDialog = document.getElementById('sampleDialog') as HTMLDialogElement
+  const sampleOpenBtn = document.getElementById('sampleOpenBtn') as HTMLButtonElement
+  const sampleTableBody = document.getElementById('sampleTableBody') as HTMLTableSectionElement
+
+  ;(document.getElementById('sampleFilename') as HTMLElement).textContent = SAMPLE_FILENAME
+  ;(document.getElementById('sampleRowCount') as HTMLElement).textContent =
+    `${SAMPLE_ROWS.length} แถว`
+  SAMPLE_ROWS.forEach(([studentId, name, score]) => {
+    const row = sampleTableBody.insertRow()
+    row.insertCell().textContent = studentId
+    row.insertCell().textContent = name
+    row.insertCell().textContent = score.toFixed(2)
+  })
+
+  sampleOpenBtn.addEventListener('click', () => sampleDialog.showModal())
+  ;['sampleCloseBtn', 'sampleCloseFooterBtn'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('click', () => sampleDialog.close())
+  })
+  // A click that lands on the <dialog> itself, not its content, is the backdrop.
+  sampleDialog.addEventListener('click', (event) => {
+    if (event.target === sampleDialog) sampleDialog.close()
+  })
+
+  document.getElementById('sampleDownloadBtn')?.addEventListener('click', () => {
+    const lines = [
+      'student_id,name,score',
+      ...SAMPLE_ROWS.map(([studentId, name, score]) => `${studentId},${name},${score}`),
+    ]
+    // The BOM makes Excel read the Thai names as UTF-8 instead of mojibake.
+    const blob = new Blob(['﻿' + lines.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = SAMPLE_FILENAME
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  })
+
   async function readCalculationStream(response: Response): Promise<CalculationResult> {
     if (!response.body) {
       throw new Error('เบราว์เซอร์ไม่รองรับ response streaming')
@@ -737,10 +852,9 @@ document.addEventListener('DOMContentLoaded', () => {
     errorMsg.classList.add('hidden')
   }
 
-  // --- The comparison ---------------------------------------------------------
-  // Ω′ alone says nothing; the ranking against the baselines is the product.
-  // Every row carries rank, the score, the gap to the best, a bar, and a link
-  // to the derivation that produced it.
+  // --- The verdict ------------------------------------------------------------
+  // DP-CPD is the only method. The Exhaustive check is one line of small print
+  // under its Ω′, so it never reads as an alternative.
   function jumpToTrace(trace: string) {
     setLogPanelOpen(true)
     const target = logTimeline.querySelector<HTMLElement>(
@@ -755,135 +869,197 @@ document.addEventListener('DOMContentLoaded', () => {
     })
   }
 
-  function cell(className: string, text: string) {
-    const td = document.createElement('td')
-    td.className = className
-    td.textContent = text
-    return td
+  traceLink.addEventListener('click', () => {
+    if (latestResult?.trace) jumpToTrace(latestResult.trace)
+  })
+
+  function renderVerifyNote(check: ExhaustiveInfo) {
+    const count = `${check.candidate_count.toLocaleString()} การแบ่ง`
+    let state: 'match' | 'mismatch' | 'none'
+    let text: string
+    if (check.ran && check.matches) {
+      state = 'match'
+      text = `✓ ตรวจซ้ำด้วย Exhaustive แล้ว ได้ Ω′ เท่ากัน (${count} · ${formatElapsed(check.elapsed_ms)})`
+    } else if (check.ran) {
+      state = 'mismatch'
+      text = 'Exhaustive ให้ Ω′ ไม่ตรงกับ DP-CPD — ดูรายละเอียดใน execution log'
+    } else if (check.cancelled) {
+      state = 'none'
+      text = 'ยกเลิกการตรวจซ้ำด้วย Exhaustive กลางคัน'
+    } else if (check.mode === 'refused') {
+      state = 'none'
+      text = `ไม่ได้ตรวจซ้ำด้วย Exhaustive: ข้อมูลใหญ่เกินไป (${count})`
+    } else {
+      state = 'none'
+      text = `ไม่ได้ตรวจซ้ำด้วย Exhaustive (${count} ≈ ${check.estimated_text})`
+    }
+    verifyNote.dataset.state = state
+    verifyNote.textContent = text
   }
 
-  function renderMethodTable(data: CalculationResult) {
-    const tbody = document.getElementById('methodScoresList')!
-    const note = document.getElementById('methodTableNote')!
-    tbody.replaceChildren()
+  // --- Gradings with the same Ω′ -------------------------------------------
+  // When several gradings reach the best Ω′ (other partitions, or other gaps
+  // for the skipped grades), a pager under the result table switches between
+  // them. Page 1 is DP-CPD's tie order. The tables, the factors and the export
+  // all follow the page shown.
+  function tieCount(data: CalculationResult) {
+    return Math.max(1, data.tied?.gradings.length ?? 1)
+  }
 
-    const methods = data.method_scores ?? []
-    const best = methods[0]
-    // Ω′ = 0 for every method is a real outcome (a DP-only run on tc1), and
-    // ratios against zero are undefined — drop the bars rather than draw a row
-    // of empty tracks that read as "no data".
-    const ratiosDefined = Boolean(best) && best.omega_prime > 0
-
-    methods.forEach((method) => {
-      const row = document.createElement('tr')
-      // A single result is not a ranking — don't dress it as a winner.
-      const isWinner = methods.length > 1 && method.rank === 1
-      if (isWinner) row.dataset.winner = 'true'
-
-      row.append(
-        cell('method-rank', String(method.rank)),
-        cell('method-name', method.name),
-        cell('method-omega', method.omega_prime.toFixed(4)),
-      )
-
-      // -0.0000 is arithmetic noise, not a gap.
-      const delta = Object.is(method.delta, -0) ? 0 : method.delta
-      row.appendChild(cell(
-        'method-delta',
-        method.rank === 1 ? '—' : `${delta > 0 ? '+' : ''}${delta.toFixed(4)}`,
-      ))
-
-      const barCell = document.createElement('td')
-      barCell.className = 'method-bar-cell'
-      if (ratiosDefined && method.share !== null) {
-        const track = document.createElement('div')
-        track.className = 'method-bar'
-        const fill = document.createElement('span')
-        fill.style.width = `${Math.max(0, Math.min(1, method.share)) * 100}%`
-        track.appendChild(fill)
-        barCell.appendChild(track)
-        barCell.title = `${(method.share * 100).toFixed(1)}% ของค่าที่ดีที่สุด`
+  function viewOf(data: CalculationResult, index: number): GradingView {
+    const grading = index > 0 ? data.tied?.gradings[index] : undefined
+    if (!grading) {
+      return {
+        option: 1,
+        count: tieCount(data),
+        omega1: data.omega1,
+        omega2: data.omega2,
+        omega3: data.omega3,
+        sigma: data.sigma,
+        N: data.cluster_count,
+        cuts: data.cuts,
+        skipped: data.skipped_labels,
+        rows: data.grade_rows,
+        clusters: data.clusters,
+        records: data.labeled_records,
       }
-      row.appendChild(barCell)
-
-      const traceCell = document.createElement('td')
-      traceCell.className = 'method-trace'
-      if (method.trace) {
-        const link = document.createElement('button')
-        link.type = 'button'
-        link.className = 'trace-link'
-        link.textContent = 'ดูสูตร →'
-        link.setAttribute('aria-label', `ดูการคำนวณ Ω′ ของ ${method.name}`)
-        link.addEventListener('click', () => jumpToTrace(method.trace))
-        traceCell.appendChild(link)
-      }
-      row.appendChild(traceCell)
-
-      tbody.appendChild(row)
+    }
+    const clusters = grading.rows.flatMap((row) => (row.skipped
+      ? []
+      : [{ grade: row.grade, min: row.min, max: row.max, amount: row.amount }]))
+    // Records are in descending score order and cuts are positions in it, so
+    // the group of record i is the number of cuts at or before i.
+    let group = 0
+    const records = data.labeled_records.map((record, position) => {
+      while (group < grading.cuts.length && position >= grading.cuts[group]) group += 1
+      return { score: record.score, label: clusters[group].grade }
     })
-
-    if (methods.length === 1) {
-      note.textContent =
-        'มีวิธีเดียวในรอบนี้ จึงยังไม่ใช่การเปรียบเทียบ — '
-        + 'รัน Exhaustive เพื่อให้มี ground truth มาเทียบ'
-      note.classList.remove('hidden')
-    } else if (!ratiosDefined) {
-      note.textContent =
-        'ทุกวิธีได้ Ω′ = 0 จึงไม่มีสัดส่วนให้เทียบ ดูองค์ประกอบด้านล่างว่าตัวไหนเป็นศูนย์'
-      note.classList.remove('hidden')
-    } else {
-      note.classList.add('hidden')
+    return {
+      option: grading.option,
+      count: tieCount(data),
+      omega1: grading.omega1,
+      omega2: grading.omega2,
+      omega3: grading.omega3,
+      sigma: grading.sigma,
+      N: grading.N,
+      cuts: grading.cuts,
+      skipped: grading.skipped_labels,
+      rows: grading.rows,
+      clusters,
+      records,
     }
   }
 
-  function renderResults(data: CalculationResult) {
-    exportStatus.classList.add('hidden')
-    document.getElementById('omegaPrimeVal')!.textContent = data.omega_prime.toFixed(4)
+  /** Page numbers to show: the ends and the neighbours of the current page. */
+  function pageWindow(current: number, count: number) {
+    const pages = new Set([1, count, current - 1, current, current + 1])
+    const sorted = [...pages].filter((page) => page >= 1 && page <= count).sort((x, y) => x - y)
+    const out: (number | null)[] = []
+    sorted.forEach((page, index) => {
+      if (index > 0 && page - sorted[index - 1] > 1) out.push(null)
+      out.push(page)
+    })
+    return out
+  }
+
+  function renderPager(data: CalculationResult, view: GradingView) {
+    const tied = data.tied
+    tiePager.classList.toggle('hidden', view.count <= 1)
+    tiePages.replaceChildren()
+    if (!tied || view.count <= 1) return
+
+    tiePagerNote.textContent = `แบบที่ ${view.option}`
+
+    pageWindow(view.option, view.count).forEach((page) => {
+      const item = document.createElement('li')
+      if (page === null) {
+        item.className = 'pager-gap'
+        item.textContent = '…'
+      } else {
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'pager-page'
+        button.textContent = String(page)
+        button.setAttribute('aria-label', `แบบที่ ${page}`)
+        if (page === view.option) button.setAttribute('aria-current', 'page')
+        button.addEventListener('click', () => showGrading(page - 1))
+        item.appendChild(button)
+      }
+      tiePages.appendChild(item)
+    })
+    tiePrev.disabled = view.option <= 1
+    tieNext.disabled = view.option >= view.count
+  }
+
+  tiePrev.addEventListener('click', () => {
+    if (currentView) showGrading(currentView.option - 2)
+  })
+  tieNext.addEventListener('click', () => {
+    if (currentView) showGrading(currentView.option)
+  })
+
+  function showGrading(index: number) {
+    const data = latestResult
+    if (!data) return
+    const view = viewOf(data, Math.max(0, Math.min(index, tieCount(data) - 1)))
+    currentView = view
+
     // Ω′ = Ω1 × Ω2 × Ω3, so one zero factor annihilates the product. Mark which.
-    ;([['omega1Val', 'factor1', data.omega1],
-       ['omega2Val', 'factor2', data.omega2],
-       ['omega3Val', 'factor3', data.omega3]] as const).forEach(
+    ;([['omega1Val', 'factor1', view.omega1],
+       ['omega2Val', 'factor2', view.omega2],
+       ['omega3Val', 'factor3', view.omega3]] as const).forEach(
       ([valueId, factorId, value]) => {
         document.getElementById(valueId)!.textContent = value.toFixed(4)
         document.getElementById(factorId)!.dataset.zero = String(value === 0)
       },
     )
-    document.getElementById('totalRecords')!.textContent = data.n.toString()
-    document.getElementById('methodBadge')!.textContent = data.method_name || 'ไม่ทราบวิธีการ'
+    scoreMeta.textContent = `N = ${view.N} กลุ่ม · `
+      + (view.skipped.length ? `เว้น ${view.skipped.join(', ')}` : 'ไม่เว้นเกรด')
+      + (view.count > 1 ? ` · แบบที่ ${view.option}/${view.count}` : '')
 
     renderFacts(runContext, [
       ['ไฟล์', data.source_filename],
       ['คอลัมน์คะแนน', `${data.score_column} · ${data.column_strategy}`],
       ['ระดับเกรด', `${data.labels} (|L| = ${data.label_budget})`],
-      ['ผลลัพธ์', `N = ${data.cluster_count} กลุ่ม · cuts = [${data.cuts.join(', ')}]`],
+      ['ผลลัพธ์', `N = ${view.N} กลุ่ม · cuts = [${view.cuts.join(', ')}]`],
+      ['เกรดที่เว้น', view.skipped.length ? view.skipped.join(', ') : 'ไม่มี'],
+      ...(view.count > 1
+        ? [['ทางเลือกที่ Ω′ เท่ากัน', `แบบที่ ${view.option} จาก ${view.count}`] as [string, string]]
+        : []),
       ['เวลาที่ใช้', formatElapsed(data.elapsed_ms)],
     ])
-    renderNotices(resultNotices, data.warnings ?? [])
-
-    methodsSubnote.textContent = data.exhaustive.ran
-      ? `เทียบ ${data.method_scores.length} วิธี · Exhaustive ตรวจครบ `
-        + `${data.exhaustive.candidate_count.toLocaleString()} partitions`
-      : `เทียบ ${data.method_scores.length} วิธี · ไม่ได้รัน Exhaustive `
-        + '(ยังไม่มี ground truth ยืนยันผลนี้)'
-
-    renderMethodTable(data)
 
     const clustersBody = document.getElementById('clustersBody')!
     clustersBody.replaceChildren()
-    data.clusters.forEach((cluster) => {
+    view.rows.forEach((gradeRow) => {
       const row = document.createElement('tr')
-      ;[cluster.grade, cluster.min.toFixed(2), cluster.max.toFixed(2), String(cluster.amount)]
-        .forEach((value) => {
+      const gradeCell = document.createElement('td')
+      gradeCell.textContent = gradeRow.grade
+      row.appendChild(gradeCell)
+      if (gradeRow.skipped) {
+        // A skipped grade has no scores, only the gap it was placed at.
+        row.className = 'grade-row-skipped'
+        const gapCell = document.createElement('td')
+        gapCell.colSpan = 2
+        gapCell.textContent = `เว้น · ${gradeRow.gap_name} `
+          + `${gradeRow.gap_low.toFixed(2)}–${gradeRow.gap_high.toFixed(2)}`
+        row.appendChild(gapCell)
+      } else {
+        ;[gradeRow.min.toFixed(2), gradeRow.max.toFixed(2)].forEach((value) => {
           const cell = document.createElement('td')
           cell.textContent = value
           row.appendChild(cell)
         })
+      }
+      const amountCell = document.createElement('td')
+      amountCell.textContent = String(gradeRow.amount)
+      row.appendChild(amountCell)
       clustersBody.appendChild(row)
     })
 
     const allRecordsBody = document.getElementById('allRecordsBody')!
     const recordsFragment = document.createDocumentFragment()
-    data.labeled_records.forEach((record, index) => {
+    view.records.forEach((record, index) => {
       const row = document.createElement('tr')
       ;[String(index + 1), record.score.toFixed(2), record.label].forEach((value) => {
         const cell = document.createElement('td')
@@ -893,13 +1069,29 @@ document.addEventListener('DOMContentLoaded', () => {
       recordsFragment.appendChild(row)
     })
     allRecordsBody.replaceChildren(recordsFragment)
+
+    renderPager(data, view)
+    exportStatus.classList.add('hidden')
+  }
+
+  function renderResults(data: CalculationResult) {
+    exportStatus.classList.add('hidden')
+    document.getElementById('omegaPrimeVal')!.textContent = data.omega_prime.toFixed(4)
+    document.getElementById('totalRecords')!.textContent = data.n.toString()
+    renderNotices(resultNotices, data.warnings ?? [])
+    renderVerifyNote(data.exhaustive)
+    showGrading(0)
   }
 
   // --- Export ---------------------------------------------------------------
   // The job ends at a file, not at the screen. Both formats are built from one
   // server-side builder so the CSV and the XLSX can never carry a different
   // manifest for the same run.
-  function buildExportPayload(format: 'csv' | 'xlsx', data: CalculationResult) {
+  function buildExportPayload(
+    format: 'csv' | 'xlsx',
+    data: CalculationResult,
+    view: GradingView,
+  ) {
     return {
       format,
       manifest: {
@@ -910,22 +1102,37 @@ document.addEventListener('DOMContentLoaded', () => {
         label_budget: data.label_budget,
         n: data.n,
         removed_rows: data.removed_rows,
-        cluster_count: data.cluster_count,
+        cluster_count: view.N,
+        skipped_labels: view.skipped,
+        label_rule: data.label_rule,
         method_name: data.method_name,
         omega_prime: data.omega_prime,
-        omega1: data.omega1,
-        omega2: data.omega2,
-        omega3: data.omega3,
-        sigma: data.sigma,
-        cuts: data.cuts,
+        omega1: view.omega1,
+        omega2: view.omega2,
+        omega3: view.omega3,
+        sigma: view.sigma,
+        cuts: view.cuts,
         elapsed_ms: data.elapsed_ms,
         exhaustive_ran: data.exhaustive.ran,
         exhaustive_candidates: data.exhaustive.candidate_count,
-        method_scores: data.method_scores,
+        exhaustive_matches: data.exhaustive.matches,
+        exhaustive_omega_prime: data.exhaustive.omega_prime,
+        tie_option: view.option,
+        tie_options: view.count,
         warnings: (data.warnings ?? []).map((notice) => notice.text),
       },
-      clusters: data.clusters,
-      records: data.labeled_records,
+      clusters: view.clusters,
+      records: view.records,
+      ties: (data.tied?.gradings ?? []).map((grading) => ({
+        option: grading.option,
+        chosen: grading.chosen,
+        N: grading.N,
+        omega_prime: grading.omega_prime,
+        omega3: grading.omega3,
+        rows: grading.rows.map((row) => (row.skipped
+          ? { grade: row.grade, skipped: true, amount: 0 }
+          : { grade: row.grade, skipped: false, min: row.min, max: row.max, amount: row.amount })),
+      })),
     }
   }
 
@@ -936,14 +1143,14 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function downloadExport(format: 'csv' | 'xlsx', trigger: HTMLButtonElement) {
-    if (!latestResult) return
+    if (!latestResult || !currentView) return
     trigger.disabled = true
     setExportStatus('กำลังสร้างไฟล์…', 'info')
     try {
       const response = await fetch(`${API_BASE_URL}/api/export`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildExportPayload(format, latestResult)),
+        body: JSON.stringify(buildExportPayload(format, latestResult, currentView)),
       })
       if (!response.ok) throw new Error(await readErrorDetail(response))
 
@@ -980,9 +1187,9 @@ document.addEventListener('DOMContentLoaded', () => {
   exportCsvBtn.addEventListener('click', () => void downloadExport('csv', exportCsvBtn))
 
   copyBtn.addEventListener('click', async () => {
-    if (!latestResult) return
+    if (!currentView) return
     const header = 'rank\tscore\tgrade'
-    const rows = latestResult.labeled_records.map(
+    const rows = currentView.records.map(
       (record, index) => `${index + 1}\t${record.score}\t${record.label}`,
     )
     const text = [header, ...rows].join('\n')
@@ -1008,6 +1215,7 @@ document.addEventListener('DOMContentLoaded', () => {
     hideError()
     exportStatus.classList.add('hidden')
     latestResult = null
+    currentView = null
     clearExecutionLog()
     setLogPanelOpen(false)
     void runPreflight()
