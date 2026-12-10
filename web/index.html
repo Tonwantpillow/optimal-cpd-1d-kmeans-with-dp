@@ -151,6 +151,19 @@
         <div class="card result-section hidden" id="resultSection">
           <div class="result-header">
             <h2 id="resultHeading" tabindex="-1">ผลลัพธ์การแบ่งกลุ่ม</h2>
+            <!-- Top-right of the result card only: the first page has no log
+                 toggle (the panel still opens on its own during a run). -->
+            <button
+              type="button"
+              class="log-panel-toggle"
+              id="logPanelToggle"
+              aria-controls="executionLogPanel"
+              aria-expanded="false"
+            >
+              <span class="log-toggle-icon" aria-hidden="true">›_</span>
+              <span>Execution log</span>
+              <span class="log-count" id="logCount">0</span>
+            </button>
           </div>
 
           <ul class="notice-list" id="resultNotices"></ul>
@@ -314,17 +327,6 @@
       </footer>
     </dialog>
 
-    <button
-      type="button"
-      class="log-panel-toggle"
-      id="logPanelToggle"
-      aria-controls="executionLogPanel"
-      aria-expanded="false"
-    >
-      <span class="log-toggle-icon" aria-hidden="true">›_</span>
-      <span>Execution log</span>
-      <span class="log-count" id="logCount">0</span>
-    </button>
 
     <aside
       class="execution-log-panel"

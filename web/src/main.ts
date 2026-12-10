@@ -522,7 +522,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  logPanelToggle.addEventListener('click', () => setLogPanelOpen(true))
+  logPanelToggle.addEventListener('click', () =>
+    setLogPanelOpen(!document.body.classList.contains('log-panel-open')),
+  )
   logPanelClose.addEventListener('click', () => setLogPanelOpen(false))
   logClearButton.addEventListener('click', () => clearExecutionLog(!calculationRunning))
   document.addEventListener('keydown', (event) => {

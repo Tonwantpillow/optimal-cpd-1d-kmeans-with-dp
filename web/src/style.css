@@ -82,7 +82,10 @@ body {
 
 #app {
   width: 100%;
-  max-width: 1000px;
+  /* Full width: the page fills the window, inside body's 20px side padding.
+     100% (not none) so the shrink to half width when the log panel opens
+     still animates. Long text keeps its own ch limits. */
+  max-width: 100%;
   transition: max-width 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -1146,11 +1149,8 @@ input[type="text"]:focus-visible {
 
 /* Live execution log drawer */
 .log-panel-toggle {
-  position: fixed;
-  right: 20px;
-  top: 50%;
-  z-index: 90;
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 8px;
   min-height: 46px;
@@ -1164,8 +1164,7 @@ input[type="text"]:focus-visible {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transform: translateY(-50%);
-  transition: background-color 160ms ease, opacity 180ms ease, transform 220ms ease;
+  transition: background-color 160ms ease;
 }
 
 .log-panel-toggle:hover {
@@ -1177,12 +1176,6 @@ input[type="text"]:focus-visible {
 .log-clear-button:focus-visible {
   outline: 2px solid var(--accent-line);
   outline-offset: 2px;
-}
-
-body.log-panel-open .log-panel-toggle {
-  opacity: 0;
-  pointer-events: none;
-  transform: translate(18px, -50%);
 }
 
 .log-toggle-icon,
@@ -1651,25 +1644,11 @@ body.log-panel-open .execution-log-panel {
     font-size: 12px;
   }
 
-  .log-panel-toggle {
-    top: auto;
-    bottom: 20px;
-    transform: none;
-  }
-
-  body.log-panel-open .log-panel-toggle {
-    transform: translateX(18px);
-  }
-
   .execution-log-panel {
     top: 6px;
     right: 6px;
     width: calc(100vw - 12px);
     height: calc(100dvh - 12px);
-  }
-
-  .log-panel-toggle {
-    right: 12px;
   }
 }
 
