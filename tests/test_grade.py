@@ -1,13 +1,15 @@
 """grade: the outer layer, too few scores, and the grade letters."""
 
 import random
+from itertools import islice
 
 import pytest
 
 import exhaustive
-from conftest import GRADES8, TABLE3, cuts_from_labels, load_paper_data, load_real_data
+from conftest import (GRADES8, TABLE3, cuts_from_labels, load_paper_data, load_real_data,
+                      main_datasets)
 from exhaustive import random_small_case
-from omega_ckmeans import grade, place_labels
+from omega_ckmeans import check_input, grade, place_labels
 
 EVEN_21 = list(range(0, 101, 5))
 
@@ -25,14 +27,6 @@ MAIN_RESULTS = {
                       ("D", 43.5, 35, 9)], ["F"]),
     "table3": (0.3623, [("B", 82, 72, 5), ("C", 70, 61, 10), ("D", 59, 50, 15)], ["A", "F"]),
 }
-
-
-def main_datasets():
-    out = {name: (d["scores"], d["labels"], d["U"], d["L"])
-           for name, d in load_paper_data().items()}
-    out["real"] = (load_real_data()[0], GRADES8, 100, 0)
-    out["table3"] = (TABLE3, ["A", "B", "C", "D", "F"], 100, 0)
-    return out
 
 
 def test_complete_rule_matches_trying_every_partition():
@@ -122,6 +116,86 @@ def test_few_distinct_scores_still_graded_with_a_warning():
     assert "few_distinct_scores" in r.warnings
     # in input order
     assert list(r.score_labels) == ["D+", "D+", "C+", "C+", "C+", "B+"]
+
+
+def test_check_input_answers_as_grade_would():
+    rng = random.Random(31)
+    for _ in range(300):
+        v, num_labels, U, L = random_small_case(rng)
+        labels = list("ABCDEFGHI")[:num_labels]
+        c = check_input(v, labels, U, L)
+        r = grade(v, labels, U, L)
+        assert c.gradable == (r.status == "ok")
+        assert (c.n_distinct, c.num_labels, c.max_labels_supported) == \
+            (r.n_distinct, r.num_labels, r.max_labels_supported)
+        assert ("few_distinct_scores" in c.warnings) == (c.n_distinct < num_labels)
+        assert ("few_labels" in c.warnings) == (num_labels < 3)
+        if r.status == "ok":
+            assert c.decimals == r.evaluation.decimals
+
+
+@pytest.mark.parametrize("scores, labels", [
+    ([105, 80, 60], ["A", "B", "C"]),           # above U
+    ([1 / 3, 0.5, 0.25], ["A", "B", "C"]),      # off every grid
+    ([90, 80], ["A", "A"]),                     # a grade twice
+    ([90, 80], []),
+])
+def test_check_input_refuses_what_grade_refuses(scores, labels):
+    with pytest.raises(ValueError):
+        grade(scores, labels, 100, 0)
+    with pytest.raises(ValueError):
+        check_input(scores, labels, 100, 0)
+
+
+def test_skipped_grades_sit_at_the_gaps_given():
+    rng = random.Random(41)
+    graded = 0
+    for _ in range(300):
+        v, num_labels, U, L = random_small_case(rng)
+        labels = list("ABCDEFGHI")[:num_labels]
+        r = grade(v, labels, U, L, list_ties=True)
+        if r.status != "ok":
+            continue
+        graded += 1
+        assert ("few_groups" in r.warnings) == (r.N < 3)
+        tied = [] if r.tied is None else list(islice(r.tied.gradings, 50))
+        for g in [r, *tied]:
+            e = g.evaluation
+            gaps = [e.gamma_u, *e.gaps, e.gamma_l]
+            # One unused grade per gap, each at a gap not narrower than the widest group.
+            assert len(set(g.skipped_gaps)) == len(g.skipped_gaps) == len(g.skipped_labels)
+            assert all(gaps[p] >= max(e.widths) for p in g.skipped_gaps)
+            # Gaps and groups from the top down give the grades in order.
+            at = dict(zip(g.skipped_gaps, g.skipped_labels))
+            walk = []
+            for p in range(len(g.group_labels) + 1):
+                walk += [at[p]] if p in at else []
+                walk += [g.group_labels[p]] if p < len(g.group_labels) else []
+            assert walk == labels
+    assert graded > 200
+
+
+def test_best_with_and_without_the_rule_for_every_number_of_grades():
+    # One search gives both: per_n against trying every partition.
+    rng = random.Random(53)
+    checked = 0
+    for _ in range(200):
+        v, num_labels, U, L = random_small_case(rng)
+        r = grade(v, list("ABCDEFGHI")[:num_labels], U, L, best_without_rule=True)
+        if r.status != "ok":
+            continue
+        for row in r.per_n:
+            if row["N"] > r.n_distinct:
+                assert row["cuts"] is None and row["cuts_without_rule"] is None
+                continue
+            free = exhaustive.best_for_k(v, row["N"], num_labels, U, L)
+            ruled = exhaustive.best_for_k(v, row["N"], num_labels, U, L, True)
+            assert row["cuts_without_rule"] == free["cuts"]
+            assert row["cuts"] == (None if ruled is None else ruled["cuts"])
+            checked += 1
+    assert checked > 500
+    # Not asked for: not given.
+    assert all(row["cuts_without_rule"] is None for row in grade(TABLE3, list("ABCDF"), 100, 0).per_n)
 
 
 def test_best_omega_of_zero_is_returned_with_a_warning():

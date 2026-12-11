@@ -167,8 +167,7 @@ def _loop_on_grid(problem, num_labels, method):
 
     chosen = tried[0]                               # the earliest round wins a tie
     for result in tried[1:]:
-        if compare_omega(result.exact_a, result.exact_v,
-                         chosen.exact_a, chosen.exact_v) > 0:
+        if compare_omega(result, chosen) > 0:
             chosen = result
     return chosen, tried
 
@@ -196,7 +195,6 @@ def m_cpd(scores, num_labels, U, L, decimals=None):
     results = {method: _loop_on_grid(problem, num_labels, method)[0] for method in METHODS}
     chosen = METHODS[0]
     for method in METHODS[1:]:
-        a, b = results[method], results[chosen]
-        if compare_omega(a.exact_a, a.exact_v, b.exact_a, b.exact_v) > 0:
+        if compare_omega(results[method], results[chosen]) > 0:
             chosen = method
     return chosen, results[chosen], results

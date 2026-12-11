@@ -87,7 +87,7 @@ def exact_choice(grid, results, num_labels):
 def cases():
     import core_tables
     from audit_tie_and_letters import suite
-    for name, d in core_tables.load_datasets().items():
+    for name, d in core_tables.load_main_datasets().items():
         yield "main " + name, d["scores"], len(d["labels"]), d["U"], d["L"]
     for name in ("int", "int12", "dec1"):
         for seed, n, kind, num_labels, scores in suite(name):

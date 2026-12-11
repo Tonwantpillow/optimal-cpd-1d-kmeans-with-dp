@@ -22,7 +22,7 @@ _ONE = Fraction(1)
 class PartitionEvaluation:
     """Ω′ of one partition and everything it was computed from.
 
-    Widths, gaps, γu, γl and σ are in score units.
+    Widths, gaps, γu, γl, D_min, D_max and σ are in score units.
     """
     cuts: tuple
     N: int                  # number of groups (grades used)
@@ -37,6 +37,11 @@ class PartitionEvaluation:
     gaps: tuple             # gap at each cut, top first
     gamma_u: float
     gamma_l: float
+    # Σ of the N−1 narrowest and of the N−1 widest gaps between neighbouring
+    # scores (zero gaps between equal scores included): the range Ω2 scales Σδ
+    # into. Ω2 uses them only when N >= 3.
+    d_min: float
+    d_max: float
     theta_le_Theta: bool    # the outer rule: theta <= Theta
     decimals: int           # resolution of the integer grid used
     # Ω′ = exact_a / (1 + √exact_v), both exact. Compare partitions through
@@ -193,9 +198,9 @@ def exact_key(n_groups, num_labels, sum_widths, sum_sq_widths, sum_cut_gaps,
     return ExactKey(a, v, shown)
 
 
-def compare_omega(a1, v1, a2, v2):
-    """Sign of Ω′(1) − Ω′(2) from the exact terms of two partitions."""
-    return compare_ratio(a1, v1, a2, v2)
+def compare_omega(first, second):
+    """Sign of Ω′(first) − Ω′(second), exactly; both are PartitionEvaluations."""
+    return compare_ratio(first.exact_a, first.exact_v, second.exact_a, second.exact_v)
 
 
 def gap_extremes(gaps_sorted, n_groups):
@@ -206,20 +211,26 @@ def gap_extremes(gaps_sorted, n_groups):
     return sum(gaps_sorted[:m]), sum(gaps_sorted[-m:])
 
 
-def evaluate_on_grid(grid, cuts, num_labels):
+def partition_geometry(grid, cuts):
+    """(width of each group, gap at each cut) of a partition, top first, in grid units."""
     xs = grid.xs
     bounds = [0, *cuts, grid.n]
-    n_groups = len(bounds) - 1
-    if n_groups > num_labels:
-        raise ValueError(f"{n_groups} groups cannot be graded with {num_labels} labels")
     highs = [xs[a] for a in bounds[:-1]]
     lows = [xs[b - 1] for b in bounds[1:]]
     widths = [h - l for h, l in zip(highs, lows)]
-    cut_gaps = [lows[i] - highs[i + 1] for i in range(n_groups - 1)]
+    cut_gaps = [lows[i] - highs[i + 1] for i in range(len(widths) - 1)]
+    return widths, cut_gaps
+
+
+def evaluate_on_grid(grid, cuts, num_labels):
+    n_groups = len(cuts) + 1
+    if n_groups > num_labels:
+        raise ValueError(f"{n_groups} groups cannot be graded with {num_labels} labels")
+    widths, cut_gaps = partition_geometry(grid, cuts)
     widest = max(widths)
     Theta = sum(g >= widest for g in (grid.gamma_u, *cut_gaps, grid.gamma_l))
     theta = num_labels - n_groups
-    d_min, d_max = gap_extremes(grid.adjacent_gaps_sorted(), n_groups)
+    d_min, d_max = gap_extremes(grid.adjacent_gaps_sorted, n_groups)
     sum_widths = sum(widths)
     sum_sq_widths = sum(w * w for w in widths)
     sum_cut_gaps = sum(cut_gaps)
@@ -234,6 +245,7 @@ def evaluate_on_grid(grid, cuts, num_labels):
         omega1=o1, omega2=o2, omega3=o3, omega_prime=o1 * o2 * o3, sigma=sigma,
         widths=tuple(w / s for w in widths), gaps=tuple(g / s for g in cut_gaps),
         gamma_u=grid.gamma_u / s, gamma_l=grid.gamma_l / s,
+        d_min=d_min / s, d_max=d_max / s,
         theta_le_Theta=theta <= Theta, decimals=grid.decimals,
         exact_a=a, exact_v=v)
 

@@ -26,13 +26,13 @@ identifiers matplotlib derives from them are pinned.
 
 from __future__ import annotations
 
-import csv
 import os
 import re
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "experiments"))
 
 # A fixed timestamp keeps the PDF free of a date that changes between runs.
 os.environ["SOURCE_DATE_EPOCH"] = "0"
@@ -45,6 +45,9 @@ import matplotlib.pyplot as plt                         # noqa: E402
 import omega_ckmeans                                    # noqa: E402
 from omega_ckmeans import baselines                     # noqa: E402
 
+import _common                                          # noqa: E402
+from _common import GRADES5, TABLE3, read_csv           # noqa: E402
+
 CORE = os.path.join(ROOT, "results", "core")
 EXTENSION = os.path.join(ROOT, "results", "extension")
 OUT = os.path.join(ROOT, "results", "figures")
@@ -53,9 +56,6 @@ INK, MUTED, GRID = "#0b0b0b", "#52514e", "#d9d8d4"
 # Checked for colour-vision deficiency, and the markers differ as well so the
 # series stay apart in black and white.
 SERIES = {5: ("#2a78d6", "o"), 8: ("#eb6834", "^")}
-TABLE3 = [82, 80, 76, 75, 72, 70, 69, 69, 68, 68, 67, 65, 65, 62, 61, 59, 58,
-          57, 57, 57, 56, 56, 55, 54, 53, 52, 52, 51, 50, 50]
-GRADES5 = ["A", "B", "C", "D", "F"]
 
 # No date and no software name: both would change from one run to the next.
 PDF_METADATA = {"Creator": "", "Producer": "", "CreationDate": None}
@@ -68,11 +68,6 @@ plt.rcParams.update({
     # matplotlib derives element ids from this; pinning it keeps them stable.
     "svg.hashsalt": "omega-ckmeans",
 })
-
-
-def read_csv(path):
-    with open(path, encoding="utf-8", newline="") as f:
-        return list(csv.DictReader(f))
 
 
 def save(fig, stem):
@@ -126,10 +121,10 @@ def figure1():
 def _core_points(points):
     """Table 6 of the core tier: every seed, one point each."""
     distinct = {}
-    for r in read_csv(os.path.join(CORE, "table6_scale.csv")):
+    for r in read_csv(CORE, "table6_scale.csv"):
         key = (int(r["students"]), int(r["decimals"]), int(r["labels"]), int(r["seed"]))
         distinct[key] = int(r["distinct scores"])
-    for r in read_csv(os.path.join(CORE, "timing.csv")):
+    for r in read_csv(CORE, "timing.csv"):
         match = re.fullmatch(r"(\d+) students, (\d+) decimals, (\d+) labels", r["item"])
         if r["table"] != "6" or not match or r["quantity"] != "seconds for seeds 1 2 3":
             continue
@@ -141,9 +136,9 @@ def _core_points(points):
 def _large_points(points):
     """The large generated classes of the extension tier; these use eight grades."""
     distinct = {}
-    for r in read_csv(os.path.join(EXTENSION, "large_classes.csv")):
+    for r in read_csv(EXTENSION, "large_classes.csv"):
         distinct[(int(r["students"]), int(r["decimals"]))] = int(r["distinct scores"])
-    for r in read_csv(os.path.join(EXTENSION, "timing.csv")):
+    for r in read_csv(EXTENSION, "timing.csv"):
         match = re.fullmatch(r"(\d+) students, (\d+) decimals", r["item"])
         if r["part"] != "large" or not match:
             continue
@@ -156,13 +151,12 @@ def _open_university_points(points):
     distinct = {}
     for part, name in (("ou", "open_university.csv"),
                        ("ou-int", "open_university_whole.csv")):
-        path = os.path.join(EXTENSION, name)
-        if not os.path.exists(path):
+        if not os.path.exists(os.path.join(EXTENSION, name)):
             raise SystemExit(f"{name} is missing: run the {part} part first")
-        for r in read_csv(path):
+        for r in read_csv(EXTENSION, name):
             distinct[(part, r["class"], int(r["grades"]))] = int(r["distinct scores"])
     found = 0
-    for r in read_csv(os.path.join(EXTENSION, "timing.csv")):
+    for r in read_csv(EXTENSION, "timing.csv"):
         if r["part"] not in ("ou", "ou-int") or r["quantity"] != "seconds, ours":
             continue
         match = re.fullmatch(r"(.+), (\d+) grades", r["item"])
@@ -209,9 +203,7 @@ def figure2():
 
 
 def main():
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    _common.utf8_console()
     os.makedirs(OUT, exist_ok=True)
 
     for name, e in figure1():

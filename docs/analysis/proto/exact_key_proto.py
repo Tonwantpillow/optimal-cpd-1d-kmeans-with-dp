@@ -121,7 +121,7 @@ def part_selftest(pairs=200000):
 
 
 def part_counterexample():
-    sys.path.insert(0, "tests"); import exhaustive
+    import exhaustive
     v = [96.0, 50.0] + [4.0002] * 10 + [4.0001] * 10 + [4.0, 3.9999]; labels = ["A", "B", "C"]
     print("package:                ", outcome(v, labels, 100, 0))
     old = exhaustive.SCALE; exhaustive.SCALE = 10000
@@ -136,11 +136,11 @@ def part_counterexample():
 
 def part_compare(quick):
     import csv
-    sys.path.insert(0, "experiments"); sys.path.insert(0, "tests")
+    sys.path.insert(0, "experiments")
     import core_tables
     from audit_tie_and_letters import suite
     cases = []
-    for name, d in core_tables.load_datasets().items():
+    for name, d in core_tables.load_main_datasets().items():
         cases.append(("main " + name, d["scores"], d["labels"], d["U"], d["L"]))
     for name in ("int", "int12", "dec1"):
         for seed, n, kind, num_labels, scores in suite(name):

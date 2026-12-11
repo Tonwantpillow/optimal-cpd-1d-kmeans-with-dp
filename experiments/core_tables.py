@@ -19,87 +19,47 @@ times are kept in timing.csv and nowhere else.
 The result of --with-std1 is kept in table1_std1_exhaustive.csv (and its time in
 timing_std1.csv); a normal run reads that file if it is there and never rewrites it.
 
-Trying every partition uses the functions of tests/exhaustive.py, which compute
+Trying every partition uses the functions of exhaustive.py, which compute
 Ω′ independently of the package. For the datasets of the paper the partitions
 are streamed: only the best one and the number tied with it are kept.
 """
 
 import argparse
-import csv
-import json
-import math
 import os
-import platform
 import random
 import statistics
-import subprocess
 import sys
 import time
+from functools import partial
 from itertools import combinations
 from multiprocessing import Pool
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
-sys.path.insert(0, os.path.join(ROOT, "tests"))
 sys.path.insert(0, os.path.join(ROOT, "experiments"))
 
-import numpy                                            # noqa: E402
-
+import _common                                          # noqa: E402
 import exhaustive                                       # noqa: E402
 import omega_ckmeans                                    # noqa: E402
-from omega_ckmeans import baselines                     # noqa: E402
-from omega_ckmeans._evaluate import compare_omega       # noqa: E402
+from _common import (GRADES5, GRADES8, f4, load_main_datasets,  # noqa: E402
+                     markdown_table, say, timed, yes_no)
+from omega_ckmeans import baselines, compare_omega      # noqa: E402
 
 OUT = os.path.join(ROOT, "results", "core")
-GRADES8 = ["A", "B+", "B", "C+", "C", "D+", "D", "F"]
-GRADES5 = ["A", "B", "C", "D", "F"]
-TABLE3 = [82, 80, 76, 75, 72, 70, 69, 69, 68, 68, 67, 65, 65, 62, 61, 59, 58,
-          57, 57, 57, 56, 56, 55, 54, 53, 52, 52, 51, 50, 50]
+write_csv = partial(_common.write_csv, OUT)
+read_csv = partial(_common.read_csv, OUT)
 STD1_FILE = "table1_std1_exhaustive.csv"
 
 TIMES = []          # rows of timing.csv: (table, item, quantity, value)
-
-
-def say(text):
-    print(text, flush=True)
 
 
 # --------------------------------------------------------------------------
 # data
 # --------------------------------------------------------------------------
 
-def cuts_of(labels):
-    return tuple(i for i in range(1, len(labels)) if labels[i] != labels[i - 1])
-
-
 def sizes_of(n, cuts):
     bounds = [0, *cuts, n]
     return [b - a for a, b in zip(bounds[:-1], bounds[1:])]
-
-
-def load_datasets():
-    """The six main datasets, in the order of the tables."""
-    folder = os.path.join(ROOT, "data", "cpd_paper")
-    with open(os.path.join(folder, "meta.json"), encoding="utf-8") as f:
-        meta = json.load(f)
-    out = {}
-    for name, m in meta.items():
-        with open(os.path.join(folder, name + ".csv"), encoding="utf-8", newline="") as f:
-            rows = list(csv.DictReader(f))
-        out[name] = dict(
-            scores=[float(r["score"]) for r in rows], labels=m["labels"], U=m["U"], L=m["L"],
-            printed={method: cuts_of([r[method] for r in rows]) for method in m["reported"]},
-            reported=m["reported"])
-    with open(os.path.join(ROOT, "data", "wgp_manual.csv"), encoding="utf-8", newline="") as f:
-        rows = list(csv.DictReader(f))
-    out["real"] = dict(
-        scores=[float(r["score"]) for r in rows], labels=GRADES8, U=100, L=0,
-        printed={"WGF-CPD by hand, round 1": cuts_of([r["grade_iter1"] for r in rows]),
-                 "WGF-CPD by hand": cuts_of([r["grade_iter2"] for r in rows])},
-        reported={})
-    out["table3"] = dict(scores=TABLE3, labels=GRADES5, U=100, L=0,
-                         printed={"A1": (2, 4, 13), "A2": (4, 13)}, reported={})
-    return out
 
 
 def generated(n, decimals, seed):
@@ -126,61 +86,23 @@ _job = {}
 def _init_job(scores, num_labels, U, L):
     xs, upper, lower = exhaustive.to_grid(scores, U, L)
     _job.update(xs=xs, upper=upper, lower=lower, num_labels=num_labels,
-                allowed=[c for c in range(1, len(xs)) if xs[c - 1] != xs[c]])
-
-
-# A partition whose Ω′ in floating point is this far below the best seen cannot
-# be the answer: the error of that arithmetic is about 1e-15 of the value. Only
-# the partitions that survive this filter are compared exactly, which keeps the
-# search quick while the decision itself stays exact.
-NEAR = 1e-9
-# How far apart two partitions can be in floating point and still be decided
-# exactly. Counted only to show the filter is not deciding anything by itself.
-CLOSE = 1e-12
+                allowed=exhaustive.allowed_cuts(xs))
 
 
 def _try_chunk(task):
     """Every partition into n_groups groups whose first cut is allowed[first]
-    (first is None: the single group).
-
-    Returns (best, number tied with it, number tried, number close to the best);
-    best is (key, cuts, Ω′) with the exact key of tests/exhaustive.py, which is
-    built without any of the package's own comparisons."""
+    (first is None: the single group), as an exhaustive.Found; its best is
+    compared by the exact key of exhaustive.py, which is built without any of
+    the package's own comparisons."""
     n_groups, first = task
     xs, allowed = _job["xs"], _job["allowed"]
-    num_labels, upper, lower = _job["num_labels"], _job["upper"], _job["lower"]
     if first is None:
         todo = [()]
     else:
         head = allowed[first]
         todo = ((head, *rest) for rest in combinations(allowed[first + 1:], n_groups - 2))
-    best, tied, tried = None, 0, 0
-    best_float = None
-    survivors = []                  # Ω′ in floating point of everything compared exactly
-    for cuts in todo:
-        tried += 1
-        o1, o2, o3, theta, Theta = exhaustive.omega(xs, cuts, num_labels, upper, lower)
-        if theta > Theta:                           # the outer rule
-            continue
-        value = o1 * o2 * o3
-        if best_float is not None and value < best_float - NEAR:
-            continue                                # too far below to matter
-        survivors.append(value)
-        order = exhaustive.ExactOrder(*exhaustive.exact_omega(xs, cuts, num_labels,
-                                                              upper, lower))
-        key = (order, -exhaustive.withinss(xs, cuts), cuts)
-        if best is None or order > best[0][0]:
-            best, tied = (key, cuts, value), 1
-            best_float = value if best_float is None else max(best_float, value)
-        elif order == best[0][0]:
-            tied += 1
-            if key > best[0]:
-                best = (key, cuts, value)
-    # Partitions the filter kept but that the exact comparison then had to
-    # separate: the distance is measured from this chunk's own best.
-    close = 0 if best is None else sum(
-        1 for v in survivors if CLOSE < abs(best[2] - v) <= NEAR)
-    return best, tied, tried, close
+    return exhaustive.best_of(xs, todo, _job["num_labels"], _job["upper"], _job["lower"],
+                              count_close=True)
 
 
 def try_every_partition(scores, num_labels, U, L, processes=1):
@@ -201,59 +123,22 @@ def try_every_partition(scores, num_labels, U, L, processes=1):
     else:
         pool = None
         results = map(_try_chunk, tasks)
-    best, tied, tried, close = None, 0, 0, 0
-    for chunk_best, chunk_tied, chunk_tried, chunk_close in results:
-        tried += chunk_tried
-        close += chunk_close
-        if chunk_best is None:
-            continue
-        # The same exact comparison as inside a chunk, so where the work was
-        # split makes no difference to the answer.
-        if best is None or chunk_best[0][0] > best[0][0]:
-            best, tied = chunk_best, chunk_tied
-        elif chunk_best[0][0] == best[0][0]:
-            tied += chunk_tied
-            if chunk_best[0] > best[0]:
-                best = chunk_best
+    found = exhaustive.Found()
+    for chunk in results:
+        found = found.merge(chunk)
     if pool is not None:
         pool.close()
         pool.join()
-    if best is None:
+    if found.best is None:
         return None
-    return dict(N=len(best[1]) + 1, cuts=tuple(best[1]), omega=best[2], n_tied=tied,
-                tried=tried, close=close)
-
-
-def n_partitions(n_distinct, num_labels):
-    return sum(math.comb(n_distinct - 1, k - 1)
-               for k in range(1, min(num_labels, n_distinct) + 1))
+    _, cuts, omega = found.best
+    return dict(N=len(cuts) + 1, cuts=tuple(cuts), omega=omega, n_tied=found.tied,
+                tried=found.tried, close=found.close)
 
 
 # --------------------------------------------------------------------------
 # output helpers
 # --------------------------------------------------------------------------
-
-def write_csv(name, header, rows):
-    with open(os.path.join(OUT, name), "w", encoding="utf-8", newline="") as f:
-        writer = csv.writer(f, lineterminator="\n")
-        writer.writerow(header)
-        writer.writerows(rows)
-
-
-def read_csv(name):
-    with open(os.path.join(OUT, name), encoding="utf-8", newline="") as f:
-        return list(csv.DictReader(f))
-
-
-def markdown_table(header, rows):
-    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
-    lines += ["| " + " | ".join(str(x) for x in row) + " |" for row in rows]
-    return "\n".join(lines)
-
-
-def f4(x):
-    return "" if x is None else f"{x:.4f}"
-
 
 def f6(x):
     return "" if x is None else f"{x:.6f}"
@@ -262,21 +147,6 @@ def f6(x):
 def text(values):
     """A list of numbers as one CSV cell."""
     return " ".join(str(v) for v in values)
-
-
-def yes_no(flag):
-    return "yes" if flag else "no"
-
-
-def timed(function, repeat=1):
-    """(result, fastest time of `repeat` runs)."""
-    fastest = None
-    for _ in range(repeat):
-        start = time.perf_counter()
-        result = function()
-        seconds = time.perf_counter() - start
-        fastest = seconds if fastest is None else min(fastest, seconds)
-    return result, fastest
 
 
 # --------------------------------------------------------------------------
@@ -449,18 +319,22 @@ def table4(D):
     rows = []
     for name, d in D.items():
         v, n_labels, U, L = d["scores"], len(d["labels"]), d["U"], d["L"]
+        # One search gives, for every N, the best partition with θ <= Θ and
+        # the best without it.
+        per_n = omega_ckmeans.grade(v, d["labels"], U, L, best_without_rule=True).per_n
         for method, cuts in d["printed"].items():
             if method == "Z-score" or method.endswith("round 1"):
                 continue
             e = omega_ckmeans.evaluate_partition(v, cuts, n_labels, U, L)
-            ceiling = omega_ckmeans.optimal_partition(v, e.N, n_labels, U, L).evaluation
-            allowed = omega_ckmeans.optimal_partition(v, e.N, n_labels, U, L,
-                                                      require_theta_le_Theta=True)
+            best = per_n[e.N - 1]
+            ceiling = omega_ckmeans.evaluate_partition(v, best["cuts_without_rule"], n_labels, U, L)
+            allowed = (None if best["cuts"] is None
+                       else omega_ckmeans.evaluate_partition(v, best["cuts"], n_labels, U, L))
             share = e.omega_prime / ceiling.omega_prime if ceiling.omega_prime > 0 else None
             rows.append([name, method, e.N, yes_no(e.theta_le_Theta), f6(e.omega_prime),
                          f6(ceiling.omega_prime),
                          "" if share is None else f"{100 * share:.0f}",
-                         "" if allowed is None else f6(allowed.evaluation.omega_prime)])
+                         "" if allowed is None else f6(allowed.omega_prime)])
     write_csv("table4_ceiling.csv",
               ["data", "method", "N", "theta <= Theta", "omega",
                "ceiling: best omega at this N without the outer rule", "percent of the ceiling",
@@ -477,7 +351,7 @@ def table5(D, rate):
     for name, d in D.items():
         v, labels, U, L = d["scores"], d["labels"], d["U"], d["L"]
         n_distinct = len(set(v))
-        count = n_partitions(n_distinct, len(labels))
+        count = exhaustive.count_partitions(n_distinct, len(labels))
         rows.append([name, len(v), n_distinct, len(labels), count])
         _, ours = timed(lambda: omega_ckmeans.grade(v, labels, U, L), repeat=3)
         _, m = timed(lambda: baselines.m_cpd(v, len(labels), U, L), repeat=3)
@@ -545,7 +419,7 @@ class Tally:
         mine, theirs = ours.evaluation, result
         # Exactly, as the package itself compares: values that are equal as
         # numbers count as equal however they were reached.
-        sign = compare_omega(mine.exact_a, mine.exact_v, theirs.exact_a, theirs.exact_v)
+        sign = compare_omega(mine, theirs)
         self.higher += sign > 0
         self.equal += sign == 0
         self.lower += sign < 0
@@ -592,36 +466,8 @@ def table7():
 
 
 # --------------------------------------------------------------------------
-# environment, tables.md
+# tables.md
 # --------------------------------------------------------------------------
-
-def git(*args):
-    try:
-        out = subprocess.run(["git", "--no-optional-locks", "-c", "safe.directory=*", *args],
-                             cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
-        return out.stdout.strip() if out.returncode == 0 else None
-    except OSError:
-        return None
-
-
-def write_environment():
-    """Versions, platform and commit. No machine name, user name or local path."""
-    changed = git("status", "--porcelain", "--", "omega_ckmeans", "experiments", "tests", "data")
-    info = {
-        "python": platform.python_version(),
-        "python_implementation": platform.python_implementation(),
-        "numpy": numpy.__version__,
-        "operating_system": f"{platform.system()} {platform.release()} ({platform.version()})",
-        "architecture": platform.machine(),
-        "processor": platform.processor(),
-        "logical_processors": os.cpu_count(),
-        "commit": git("rev-parse", "HEAD"),
-        "code_and_data_differ_from_commit": None if changed is None else bool(changed),
-    }
-    with open(os.path.join(OUT, "environment.json"), "w", encoding="utf-8", newline="\n") as f:
-        json.dump(info, f, indent=1, ensure_ascii=False)
-        f.write("\n")
-
 
 def csv_as_markdown(name):
     rows = read_csv(name)
@@ -710,13 +556,10 @@ def main():
                         help="processes used by --with-std1")
     args = parser.parse_args()
 
-    # The output has characters outside the Windows console code pages.
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    _common.utf8_console()
     os.makedirs(OUT, exist_ok=True)
     start = time.perf_counter()
-    D = load_datasets()
+    D = load_main_datasets()
 
     rate = table1(D)
     if args.with_std1:
@@ -727,7 +570,7 @@ def main():
     table5(D, rate)
     table6()
     table7()
-    write_environment()
+    _common.write_environment(OUT)
     write_tables_md()
 
     if args.with_std1:

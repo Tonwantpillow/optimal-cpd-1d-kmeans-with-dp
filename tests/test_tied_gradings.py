@@ -13,6 +13,7 @@ import pytest
 from omega_ckmeans import grade
 
 import exhaustive as ex
+from conftest import numbered_labels
 
 
 def brute_force_ties(scores, num_labels, U, L):
@@ -38,17 +39,13 @@ def brute_force_ties(scores, num_labels, U, L):
             if ex.cmp_exact(a, v, best[0], best[1]) == 0}
 
 
-def labels(n):
-    return [f"G{i}" for i in range(1, n + 1)]
-
-
 def test_matches_brute_force_on_random_small_cases():
     rng = random.Random(20261210)
     checked = 0
     for _ in range(600):
         scores, num_labels, U, L = ex.random_small_case(rng)
         ex.set_scale(1 if any(x != int(x) for x in scores) else 0)
-        r = grade(scores, labels(num_labels), U, L, list_ties=True)
+        r = grade(scores, numbered_labels(num_labels), U, L, list_ties=True)
         if r.status != "ok":
             continue
         expected = brute_force_ties(scores, num_labels, U, L)
@@ -94,7 +91,7 @@ def test_not_listed_without_asking():
 def test_counts_agree_with_the_tie_count_on_large_ties(num_labels):
     # Evenly spaced scores: thousands of partitions tie on (Ω′, Ω3), and the
     # count of partitions tied on Ω′ alone can only be larger.
-    r = grade(list(range(0, 101, 5)), labels(num_labels), 100, 0, list_ties=True)
+    r = grade(list(range(0, 101, 5)), numbered_labels(num_labels), 100, 0, list_ties=True)
     assert r.tied.n_partitions >= r.n_tied
     first = next(r.tied.gradings)
     assert first.chosen and first.cuts == r.cuts

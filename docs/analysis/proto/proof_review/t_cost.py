@@ -23,9 +23,10 @@ stat = {}
 _fill, _summ = S._fill_layers, S._summarise_tied
 
 
-def fill(u, k, n_sd, n_c, rng):
+def fill(u, k, n_sd, n_c, *rest):
+    # rest is (rng,) up to version 2 of the search, (reach_sd, rng) from version 3.
     t = time.perf_counter()
-    _fill(u, k, n_sd, n_c, rng)
+    _fill(u, k, n_sd, n_c, *rest)
     stat["fill_s"] += time.perf_counter() - t
     stat["fills"] += 1
     n = len(u)
@@ -48,9 +49,9 @@ class CountingProblem:
         return self._p.group_withinss(a, b)
 
 
-def summ(problem, rng, k, s, c):
+def summ(problem, rng, k, s, c, *memo):
     t = time.perf_counter()
-    out = _summ(CountingProblem(problem), rng, k, s, c)
+    out = _summ(CountingProblem(problem), rng, k, s, c, *memo)
     stat["summ_s"] += time.perf_counter() - t
     stat["summ_calls"] += 1
     return out

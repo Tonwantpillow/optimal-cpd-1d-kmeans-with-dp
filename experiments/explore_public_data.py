@@ -26,11 +26,15 @@ import re
 import sys
 from collections import Counter, defaultdict
 from decimal import ROUND_HALF_UP, Decimal
+from functools import partial
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+import _common
+from _common import ROOT, markdown_table
+
 UCI = os.path.join(ROOT, "data", "public", "uci_student_performance")
 OU = os.path.join(ROOT, "data", "public", "open_university_learning_analytics")
 OUT = os.path.join(ROOT, "results", "extension")
+write_csv = partial(_common.write_csv, OUT)
 
 EXPECTED_ROWS = {"student-por.csv": 649, "studentInfo.csv": 32593, "assessments.csv": 206,
                  "studentAssessment.csv": 173912, "courses.csv": 22}
@@ -39,19 +43,6 @@ EXPECTED_ROWS = {"student-por.csv": 649, "studentInfo.csv": 32593, "assessments.
 def read(folder, name, delimiter=","):
     with open(os.path.join(folder, name), encoding="utf-8-sig", newline="") as f:
         return list(csv.DictReader(f, delimiter=delimiter))
-
-
-def write_csv(name, header, rows):
-    with open(os.path.join(OUT, name), "w", encoding="utf-8", newline="") as f:
-        writer = csv.writer(f, lineterminator="\n")
-        writer.writerow(header)
-        writer.writerows(rows)
-
-
-def markdown_table(header, rows):
-    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
-    lines += ["| " + " | ".join(str(x) for x in row) + " |" for row in rows]
-    return "\n".join(lines)
 
 
 def plain(number):
@@ -226,9 +217,7 @@ def uci():
 
 
 def main():
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    _common.utf8_console()
     os.makedirs(OUT, exist_ok=True)
 
     ou_counts, ou_header, ou_rows, usable, ou_notes = open_university()

@@ -58,6 +58,13 @@ def test_gap_equal_to_the_widest_grade_counts_in_Theta():
     assert r.Theta == 1
 
 
+def test_d_min_and_d_max_are_the_narrowest_and_widest_gaps():
+    r = evaluate_partition([90, 85, 85, 70, 40, 39], (1, 3, 5), 5, 100, 0)
+    # Gaps between neighbours 5, 0, 15, 30, 1: the three narrowest add up to
+    # 0 + 1 + 5, the three widest to 30 + 15 + 5.
+    assert (r.d_min, r.d_max) == (6.0, 50.0)
+
+
 def test_agrees_with_the_float_calculator_on_whole_number_scores():
     rng = random.Random(2026)
     cases, worst = 0, 0.0

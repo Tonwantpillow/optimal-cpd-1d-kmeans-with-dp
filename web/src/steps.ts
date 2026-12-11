@@ -24,10 +24,10 @@ export interface StepPartition {
 export interface StepsInfo {
   decimals: number
   n_distinct: number
+  /** 2n′ + 1: the most grades an allowed partition can leave room for. */
+  max_labels: number
   upper_bound: number
   lower_bound: number
-  /** false when the search without the rule was skipped for time. */
-  unruled_searched: boolean
   per_n: StepPartition[]
 }
 
@@ -36,6 +36,8 @@ export type StepsGradeRow =
   | {
       grade: string
       skipped: true
+      /** 0 is the top edge, N the bottom edge, p the gap above group p (from 0). */
+      gap_position: number
       gap_high: number
       gap_low: number
       gap_name: string
@@ -121,7 +123,8 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return node
 }
 
-function formatOmega(value: number) {
+/** Ω′ and its terms as the page shows them. */
+export function formatOmega(value: number) {
   return value.toFixed(4)
 }
 
@@ -324,7 +327,7 @@ export function createStepsFigure(section: HTMLElement) {
     row.title = [
       `ขั้นที่ 1 แปลงเป็นจำนวนเต็ม (${scale}) และเรียงจากมากไปน้อย`,
       `ขั้นที่ 2 ค่าที่เท่ากันอยู่ด้วยกัน เหลือ ${steps.n_distinct.toLocaleString()} ค่าไม่ซ้ำ`,
-      `ขั้นที่ 3 ตรวจ 2n′ + 1 = ${2 * steps.n_distinct + 1} ≥ |L| = ${input.labelBudget}`,
+      `ขั้นที่ 3 ตรวจ 2n′ + 1 = ${steps.max_labels} ≥ |L| = ${input.labelBudget}`,
     ].join('\n')
 
     const plot = makePlot(row)
@@ -403,8 +406,8 @@ export function createStepsFigure(section: HTMLElement) {
 
   /**
    * Step 4 in reading order. Every N that passes gets a row. Of a run of N
-   * that fail, the first gets a row (when its partition was searched) and the
-   * rest one line, as do the N with more groups than distinct scores.
+   * that fail, the first gets a row and the rest one line, as do the N with
+   * more groups than distinct scores.
    */
   function buildStepRows(input: StepsInput) {
     const perN = input.steps.per_n
@@ -432,21 +435,16 @@ export function createStepsFigure(section: HTMLElement) {
       }
       let end = index
       while (end + 1 < perN.length && perN[end + 1].possible && !perN[end + 1].allowed) end += 1
-      let rest = perN.slice(index, end + 1)
-      if (item.cuts) {
-        const partition = buildPartitionRow(item, 'fail')
-        partitions.push(partition)
-        rows.push(partition.row)
-        rest = rest.slice(1)
-      }
+      const partition = buildPartitionRow(item, 'fail')
+      partitions.push(partition)
+      rows.push(partition.row)
+      const rest = perN.slice(index + 1, end + 1)
       if (rest.length) {
+        // Every N up to n′ has its best partition without the rule.
         const omegas = rest.flatMap((other) => (other.omega_prime === null ? [] : [other.omega_prime]))
-        const tail = omegas.length === rest.length
-          ? ` (Ω′ สูงสุดเมื่อไม่ใช้กติกา ${rangeText(omegas)})`
-          : ' (ไม่ได้ค้นการแบ่งเมื่อไม่ใช้กติกา เพราะ DP-CPD ใช้เวลานาน)'
         rows.push(buildNote(
-          `${nRange(rest[0].N, rest[rest.length - 1].N)} ไม่ผ่านกติกา`
-          + `${item.cuts ? 'เช่นเดียวกัน' : ' θ ≤ Θ'}${tail}`,
+          `${nRange(rest[0].N, rest[rest.length - 1].N)} ไม่ผ่านกติกาเช่นเดียวกัน`
+          + ` (Ω′ สูงสุดเมื่อไม่ใช้กติกา ${rangeText(omegas)})`,
         ))
       }
       index = end + 1
@@ -481,7 +479,9 @@ export function createStepsFigure(section: HTMLElement) {
       ? `θ = 0 → ใช้ครบทุกระดับ`
       : `θ = ${theta} → เว้น ${skipped.map((row) => (
         // "ระหว่าง B กับ C (δ2)" already says where; the edges need "ที่".
-        row.gap_name.startsWith('ระหว่าง') ? `${row.grade} ${row.gap_name}` : `${row.grade} ที่${row.gap_name}`
+        row.gap_position === 0 || row.gap_position === final.N
+          ? `${row.grade} ที่${row.gap_name}`
+          : `${row.grade} ${row.gap_name}`
       )).join(', ')}`
     return final.count > 1 ? `${text} · แบบที่ ${final.option}/${final.count}` : text
   }
@@ -773,7 +773,7 @@ export function createStepsFigure(section: HTMLElement) {
 
   // --- Public ---------------------------------------------------------------
 
-  function load(input: StepsInput | null, final: StepsFinal) {
+  function load(input: StepsInput, final: StepsFinal) {
     clearTimers()
     figure.replaceChildren()
     finalLetters = []
@@ -781,8 +781,8 @@ export function createStepsFigure(section: HTMLElement) {
     finalSkips = []
     model = null
     setChips(0)
-    section.classList.toggle('hidden', input === null || input.scores.length === 0)
-    if (!input || input.scores.length === 0) return
+    section.classList.toggle('hidden', input.scores.length === 0)
+    if (input.scores.length === 0) return
 
     const count = input.scores.length.toLocaleString()
     overline.textContent = `ขั้นตอนของ DP-CPD · |L| = ${input.labelBudget}`

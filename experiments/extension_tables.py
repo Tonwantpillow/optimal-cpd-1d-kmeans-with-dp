@@ -26,40 +26,35 @@ from __future__ import annotations
 
 import argparse
 import csv
-import json
 import os
-import platform
 import random
 import statistics
-import subprocess
 import sys
 import time
+from functools import partial
 from multiprocessing import Pool
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "experiments"))
 
-import numpy                                            # noqa: E402
-
 import omega_ckmeans                                    # noqa: E402
-from omega_ckmeans import baselines                     # noqa: E402
+from omega_ckmeans import baselines, compare_omega      # noqa: E402
 from omega_ckmeans._grid import build_grid              # noqa: E402
 
+import _common                                          # noqa: E402
 import read_open_university                             # noqa: E402
 import read_uci                                         # noqa: E402
+from _common import (GRADES5, GRADES8, f4, load_main_datasets,  # noqa: E402
+                     markdown_table, read_wgp_manual, say, timed, yes_no)
 
 OUT = os.path.join(ROOT, "results", "extension")
-GRADES8 = ["A", "B+", "B", "C+", "C", "D+", "D", "F"]
-GRADES5 = ["A", "B", "C", "D", "F"]
+write_csv = partial(_common.write_csv, OUT)
+read_csv = partial(_common.read_csv, OUT)
 METHODS = ("ours", "WGF-CPD", "K-CPD", "PAM-CPD", "M-CPD")
 BASELINES = ("WGF-CPD", "K-CPD", "PAM-CPD")
 
 TIMES = []          # rows of timing.csv: (part, item, quantity, value)
-
-
-def say(text):
-    print(text, flush=True)
 
 
 class Stop(Exception):
@@ -67,34 +62,8 @@ class Stop(Exception):
 
 
 # --------------------------------------------------------------------------
-# output helpers (the same shapes as experiments/core_tables.py)
+# output helpers
 # --------------------------------------------------------------------------
-
-def write_csv(name, header, rows):
-    with open(os.path.join(OUT, name), "w", encoding="utf-8", newline="") as f:
-        writer = csv.writer(f, lineterminator="\n")
-        writer.writerow(header)
-        writer.writerows(rows)
-
-
-def read_csv(name):
-    with open(os.path.join(OUT, name), encoding="utf-8", newline="") as f:
-        return list(csv.DictReader(f))
-
-
-def markdown_table(header, rows):
-    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
-    lines += ["| " + " | ".join(str(x) for x in row) + " |" for row in rows]
-    return "\n".join(lines)
-
-
-def f4(x):
-    return "" if x is None else f"{x:.4f}"
-
-
-def yes_no(flag):
-    return "yes" if flag else "no"
-
 
 def plain(x):
     """A float without a trailing .0, so whole numbers read as whole numbers."""
@@ -125,18 +94,23 @@ def letters_of(scores, cuts, labels, U, L):
     return out, len(cuts) + 1, fallback
 
 
-def all_methods(scores, labels, U, L):
+def all_methods(scores, labels, U, L, result=None, mcpd=None):
     """{method: dict(letters, N, omega, passes, evaluation)} plus the M-CPD winner and our ties.
 
     `passes` is θ <= Θ: False means the letters had to be taken from the top.
+    `result` and `mcpd` are grade() and m_cpd() of these scores when the caller
+    has run them already.
     """
-    result = omega_ckmeans.grade(scores, labels, U, L)
+    if result is None:
+        result = omega_ckmeans.grade(scores, labels, U, L)
     if result.status != "ok":
         raise Stop(f"a class could not be graded: {result.status}")
     out = {"ours": dict(letters=list(result.score_labels), N=result.N,
                         omega=result.evaluation.omega_prime, passes=True,
                         evaluation=result.evaluation)}
-    winner, _, results = baselines.m_cpd(scores, len(labels), U, L)
+    if mcpd is None:
+        mcpd = baselines.m_cpd(scores, len(labels), U, L)
+    winner, _, results = mcpd
     for name, evaluation in results.items():
         letters, n_groups, fallback = letters_of(scores, evaluation.cuts, labels, U, L)
         out[name] = dict(letters=letters, N=n_groups, omega=evaluation.omega_prime,
@@ -156,16 +130,9 @@ def check_theorem_3(methods, where):
         return
     ours = methods["ours"]["evaluation"]
     theirs = m["evaluation"]
-    from omega_ckmeans._evaluate import compare_omega
-    if compare_omega(ours.exact_a, ours.exact_v, theirs.exact_a, theirs.exact_v) < 0:
+    if compare_omega(ours, theirs) < 0:
         raise Stop(f"{where}: our omega {ours.omega_prime:.6f} is below M-CPD's "
                    f"{theirs.omega_prime:.6f} although M-CPD passes theta <= Theta")
-
-
-def timed(function):
-    start = time.perf_counter()
-    result = function()
-    return result, time.perf_counter() - start
 
 
 LIMIT_SECONDS = 15 * 60
@@ -222,8 +189,7 @@ OU_HEADER = ["class", "grades", "decimals", "students", "distinct scores",
              "WGF-CPD N", "WGF-CPD omega", "WGF-CPD passes",
              "K-CPD N", "K-CPD omega", "K-CPD passes",
              "PAM-CPD N", "PAM-CPD omega", "PAM-CPD passes",
-             "M-CPD takes", "students per grade ours", "students per grade M-CPD",
-             "seconds ours", "seconds M-CPD"]
+             "M-CPD takes", "students per grade ours", "students per grade M-CPD"]
 
 
 def require_open_university():
@@ -254,18 +220,15 @@ def part_ou(decimals=1):
         scores = list(klass.scores)
         for labels in (GRADES5, GRADES8):
             where = f"Open University {klass.name} {len(labels)} grades"
-            # Our method on its own, which is what the article's time table and
-            # figure need; `all_methods` below also runs the three comparison
-            # methods, so its time is the two together.
-            _, ours_seconds = timed(
+            # Each method once, timed on its own: our time is what the
+            # article's time table and figure need.
+            result, ours_seconds = timed(
                 lambda: omega_ckmeans.grade(scores, labels, klass.U, klass.L))
             graded_within_the_limit(ours_seconds, where)
-            (methods, winner, tied), seconds = timed(
-                lambda: all_methods(scores, labels, klass.U, klass.L))
-            graded_within_the_limit(seconds, where)
-            check_theorem_3(methods, where)
-            _, mcpd_seconds = timed(
+            mcpd, mcpd_seconds = timed(
                 lambda: baselines.m_cpd(scores, len(labels), klass.U, klass.L))
+            methods, winner, tied = all_methods(scores, labels, klass.U, klass.L, result, mcpd)
+            check_theorem_3(methods, where)
             row = [klass.name, len(labels), decimals, len(scores), len(set(scores)),
                    methods["ours"]["N"], f4(methods["ours"]["omega"]), tied]
             for name in BASELINES:
@@ -277,14 +240,11 @@ def part_ou(decimals=1):
             TIMES.append((tag, f"{klass.name}, {len(labels)} grades",
                           "seconds, ours", f"{ours_seconds:.3f}"))
             TIMES.append((tag, f"{klass.name}, {len(labels)} grades",
-                          "seconds, ours and the three methods", f"{seconds:.3f}"))
-            TIMES.append((tag, f"{klass.name}, {len(labels)} grades",
                           "seconds, M-CPD", f"{mcpd_seconds:.3f}"))
-            row += [f"{seconds:.3f}", f"{mcpd_seconds:.3f}"]
             say(f"  {klass.name:12} {len(labels)} grades  "
-                f"ours {ours_seconds:6.1f}s  with the three methods {seconds:6.1f}s")
-    # The time columns must not sit in the table that has to match byte for byte.
-    write_csv(name_of[decimals], OU_HEADER[:-2], [r[:-2] for r in rows])
+                f"ours {ours_seconds:6.1f}s  M-CPD {mcpd_seconds:6.1f}s")
+    # Times go to timing.csv only: this table has to match byte for byte.
+    write_csv(name_of[decimals], OU_HEADER, rows)
     say(f"{tag}: {len(rows)} rows -> results/extension/{name_of[decimals]}")
     return rows
 
@@ -358,31 +318,9 @@ def _stability_rows(name, scores, labels, U, L, processes):
     return rows
 
 
-def main_datasets():
-    """The six main datasets, read the way core_tables.py reads them."""
-    folder = os.path.join(ROOT, "data", "cpd_paper")
-    with open(os.path.join(folder, "meta.json"), encoding="utf-8") as f:
-        meta = json.load(f)
-    out = {}
-    for name, m in meta.items():
-        with open(os.path.join(folder, name + ".csv"), encoding="utf-8", newline="") as f:
-            rows = list(csv.DictReader(f))
-        out[name] = dict(scores=[float(r["score"]) for r in rows],
-                         labels=m["labels"], U=m["U"], L=m["L"])
-    with open(os.path.join(ROOT, "data", "wgp_manual.csv"), encoding="utf-8", newline="") as f:
-        rows = list(csv.DictReader(f))
-    out["real"] = dict(scores=[float(r["score"]) for r in rows],
-                       labels=GRADES8, U=100, L=0)
-    out["table3"] = dict(
-        scores=[82, 80, 76, 75, 72, 70, 69, 69, 68, 68, 67, 65, 65, 62, 61, 59, 58,
-                57, 57, 57, 56, 56, 55, 54, 53, 52, 52, 51, 50, 50],
-        labels=GRADES5, U=100, L=0)
-    return out
-
-
 def part_stability(processes):
     rows = []
-    for name, d in main_datasets().items():
+    for name, d in load_main_datasets().items():
         rows += _stability_rows(name, [float(x) for x in d["scores"]],
                                 d["labels"], d["U"], d["L"], processes)
     for klass in read_uci.load_classes("G3"):
@@ -426,7 +364,7 @@ def _bounds_rows(name, scores, labels, U, L):
 
 def part_bounds(with_ou=True):
     rows = []
-    for name, d in main_datasets().items():
+    for name, d in load_main_datasets().items():
         rows += _bounds_rows(name, [float(x) for x in d["scores"]],
                              d["labels"], d["U"], d["L"])
     for klass in read_uci.load_classes("G3"):
@@ -502,8 +440,7 @@ CASE_TERMS_HEADER = ["method", "N", "omega", "omega1", "omega2", "omega3"]
 
 
 def case_data():
-    with open(os.path.join(ROOT, "data", "wgp_manual.csv"), encoding="utf-8", newline="") as f:
-        rows = list(csv.DictReader(f))
+    rows = read_wgp_manual()
     return ([float(r["score"]) for r in rows], [r["grade_iter2"] for r in rows])
 
 
@@ -560,34 +497,6 @@ def part_case():
 # --------------------------------------------------------------------------
 # environment, timing and tables.md
 # --------------------------------------------------------------------------
-
-def git(*args):
-    try:
-        out = subprocess.run(["git", "--no-optional-locks", "-c", "safe.directory=*", *args],
-                             cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
-        return out.stdout.strip() if out.returncode == 0 else None
-    except OSError:
-        return None
-
-
-def write_environment():
-    """Versions, platform and commit. No machine name, user name or local path."""
-    changed = git("status", "--porcelain", "--", "omega_ckmeans", "experiments", "tests", "data")
-    info = {
-        "python": platform.python_version(),
-        "python_implementation": platform.python_implementation(),
-        "numpy": numpy.__version__,
-        "operating_system": f"{platform.system()} {platform.release()} ({platform.version()})",
-        "architecture": platform.machine(),
-        "processor": platform.processor(),
-        "logical_processors": os.cpu_count(),
-        "commit": git("rev-parse", "HEAD"),
-        "code_and_data_differ_from_commit": None if changed is None else bool(changed),
-    }
-    with open(os.path.join(OUT, "environment.json"), "w", encoding="utf-8", newline="\n") as f:
-        json.dump(info, f, indent=1, ensure_ascii=False)
-        f.write("\n")
-
 
 def append_times():
     """Times are added to timing.csv, so parts run separately all keep theirs."""
@@ -672,9 +581,7 @@ def main():
                         help="processes for the stability part (at most 4)")
     args = parser.parse_args()
 
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+    _common.utf8_console()
     os.makedirs(OUT, exist_ok=True)
     start = time.perf_counter()
 
@@ -702,7 +609,7 @@ def main():
     if args.part != "tables":
         TIMES.append((args.part, "whole part", "seconds", f"{time.perf_counter() - start:.1f}"))
         append_times()
-        write_environment()
+        _common.write_environment(OUT)
     write_tables_md()
     say(f"done in {time.perf_counter() - start:.0f}s: results/extension/")
     return 0

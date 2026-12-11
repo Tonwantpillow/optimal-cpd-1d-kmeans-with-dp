@@ -2,17 +2,16 @@
 Run from the repository root:  python docs/analysis/proto/exhaustive_stream.py <data> [processes]
   <data> is one of EMP1 EMP2 STD1 STD2 table3
 
-Uses the functions of tests/exhaustive.py (to_grid, omega, withinss) and the same ordering key; only the best
-partition and the number of partitions tied with it on (Ω′, Ω3) are kept. tests/exhaustive.best_overall keeps
+Uses the functions of exhaustive.py (to_grid, omega, withinss) and the same ordering key; only the best
+partition and the number of partitions tied with it on (Ω′, Ω3) are kept. exhaustive.best_overall keeps
 every partition and needs several GB for STD1 (27,840,518 partitions).
 
 On Windows run with  python -X utf8 ...  : the output contains characters outside the console code page.
 """
-import _paths, os, sys, time
+import _paths, sys, time
 from itertools import combinations
 from multiprocessing import Pool
 
-sys.path.insert(0, os.path.join(_paths.ROOT, "tests"))
 import exhaustive as X
 import omega_ckmeans as K
 from pilot_experiment_design import datasets

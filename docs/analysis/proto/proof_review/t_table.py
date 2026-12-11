@@ -31,9 +31,10 @@ CAPTURED = []
 _orig_fill = S._fill_layers
 
 
-def _capturing_fill(u, k, n_sd, n_c, rng):
-    _orig_fill(u, k, n_sd, n_c, rng)
-    CAPTURED.append((k, n_sd, n_c, rng))
+def _capturing_fill(u, k, n_sd, n_c, *rest):
+    # rest is (rng,) up to version 2 of the search, (reach_sd, rng) from version 3.
+    _orig_fill(u, k, n_sd, n_c, *rest)
+    CAPTURED.append((k, n_sd, n_c, rest[-1]))
 
 
 S._fill_layers = _capturing_fill

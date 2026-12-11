@@ -42,6 +42,21 @@ def load_real_data(column="grade_iter2"):
     return [float(r["score"]) for r in rows], [r[column] for r in rows]
 
 
+def main_datasets():
+    """The six main datasets as (scores, labels, U, L): the four of the CPD paper,
+    the real scores and Table 3."""
+    out = {name: (d["scores"], d["labels"], d["U"], d["L"])
+           for name, d in load_paper_data().items()}
+    out["real"] = (load_real_data()[0], GRADES8, 100, 0)
+    out["table3"] = (TABLE3, ["A", "B", "C", "D", "F"], 100, 0)
+    return out
+
+
+def numbered_labels(n):
+    """n grade names: G1, G2, …"""
+    return [f"G{i}" for i in range(1, n + 1)]
+
+
 @pytest.fixture(scope="session")
 def paper_data():
     return load_paper_data()

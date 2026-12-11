@@ -6,7 +6,7 @@ import time
 import pytest
 
 import exhaustive
-from conftest import GRADES8, TABLE3, cuts_from_labels, load_paper_data, load_real_data
+from conftest import cuts_from_labels, load_real_data, main_datasets
 from omega_ckmeans import baselines, grade
 
 # The partition at the number of groups the paper prints.
@@ -44,14 +44,6 @@ LOOP_RESULTS = {
 }
 
 TOLERANCE = 0.00005
-
-
-def main_datasets():
-    out = {name: (d["scores"], d["labels"], d["U"], d["L"])
-           for name, d in load_paper_data().items()}
-    out["real"] = (load_real_data()[0], GRADES8, 100, 0)
-    out["table3"] = (TABLE3, ["A", "B", "C", "D", "F"], 100, 0)
-    return out
 
 
 def random_small_scores(rng):

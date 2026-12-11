@@ -869,10 +869,6 @@ input[type="text"]:focus-visible {
   color: #21272a;
 }
 
-.field-hint-note[data-tone="warning"] {
-  color: #8a6100;
-}
-
 .field-error {
   margin: 8px 0 0;
   color: #a2191f;
@@ -1100,10 +1096,6 @@ input[type="text"]:focus-visible {
   gap: 6px;
   width: auto;
   margin-top: 0;
-}
-
-.btn-compact {
-  padding: 8px 14px;
 }
 
 .result-actions .btn-icon:disabled,

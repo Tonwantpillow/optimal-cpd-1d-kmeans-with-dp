@@ -8,6 +8,7 @@ as round(x * 10**decimals); the conversion is refused when it is not exact.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
 
@@ -47,9 +48,11 @@ class Grid:
         """Distinct scores, descending."""
         return sorted(set(self.xs), reverse=True)
 
+    @cached_property
     def adjacent_gaps_sorted(self):
-        """Gaps between neighbouring scores (zeros for equal scores), ascending."""
-        return sorted(a - b for a, b in zip(self.xs[:-1], self.xs[1:]))
+        """Gaps between neighbouring scores (zeros for equal scores), ascending.
+        Sorted once per grid: every evaluation of a partition reads them."""
+        return tuple(sorted(a - b for a, b in zip(self.xs[:-1], self.xs[1:])))
 
 
 def _on_grid(values, scale):
